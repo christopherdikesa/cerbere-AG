@@ -1,11 +1,11 @@
-"""Least-privilege parent/child agent delegation with expiry and revocation."""
-
+"""Persistent, tenant-scoped parent/child authority delegation."""
 from __future__ import annotations
-
+import json
 import time
+import uuid
 from dataclasses import dataclass
-from threading import RLock
-
+from collector.db import get_conn, is_postgres
+from collector.migrations import ensure_migrated
 
 @dataclass(frozen=True)
 class Delegation:
@@ -16,80 +16,97 @@ class Delegation:
     scopes: frozenset[str]
     expires_at: float
     created_at: float
+    parent_delegation_id: str | None = None
     revoked_at: float | None = None
 
+class DelegationError(ValueError):
+    """Invalid or over-privileged delegation."""
 
 class DelegationRegistry:
-    """In-memory reference implementation. Production deployments must persist and share state."""
+    @staticmethod
+    def _execute(conn, sql, params=()):
+        cur=conn.cursor()
+        cur.execute(sql.replace("?", "%s") if is_postgres() else sql, params)
+        return cur
 
-    def __init__(self):
-        self._items: dict[str, Delegation] = {}
-        self._lock = RLock()
+    @staticmethod
+    def _decode(row):
+        if row is None: return None
+        scopes=row[4]
+        if isinstance(scopes,str): scopes=json.loads(scopes)
+        return Delegation(row[0],row[1],row[2],row[3],frozenset(scopes),float(row[5]),float(row[6]),row[7],float(row[8]) if row[8] is not None else None)
 
-    def grant(
-        self,
-        delegation_id: str,
-        tenant_id: str,
-        parent_agent_id: str,
-        child_agent_id: str,
-        scopes: set[str],
-        ttl_seconds: float,
-    ) -> Delegation:
-        if (
-            not all((delegation_id, tenant_id, parent_agent_id, child_agent_id))
-            or parent_agent_id == child_agent_id
-        ):
-            raise ValueError("A valid, non-self delegation identity is required")
-        if not scopes or ttl_seconds <= 0:
-            raise ValueError("Delegation requires scopes and a positive TTL")
-        now = time.time()
-        item = Delegation(
-            delegation_id,
-            tenant_id,
-            parent_agent_id,
-            child_agent_id,
-            frozenset(scopes),
-            now + ttl_seconds,
-            now,
-        )
-        with self._lock:
-            if delegation_id in self._items:
-                raise ValueError("Delegation ID already exists")
-            self._items[delegation_id] = item
-        return item
+    @staticmethod
+    def _matches(scope, allowed):
+        return any(scope==s or (s.endswith(".*") and scope.startswith(s[:-1])) for s in allowed)
 
-    def revoke(self, delegation_id: str) -> bool:
-        with self._lock:
-            item = self._items.get(delegation_id)
-            if item is None or item.revoked_at is not None:
-                return False
-            self._items[delegation_id] = Delegation(
-                **{**item.__dict__, "revoked_at": time.time()}
-            )
+    def grant(self, *, tenant_id, parent_agent_id, child_agent_id, scopes, ttl_seconds, parent_delegation_id=None, delegation_id=None):
+        ensure_migrated()
+        scopes={str(s).strip() for s in scopes if str(s).strip()}
+        if not tenant_id or not parent_agent_id or not child_agent_id or parent_agent_id==child_agent_id:
+            raise DelegationError("Verified, non-self tenant and agent identities are required")
+        if not scopes or len(scopes)>64 or any(len(s)>256 for s in scopes):
+            raise DelegationError("Delegation requires 1–64 valid scopes")
+        if ttl_seconds<=0 or ttl_seconds>30*86400:
+            raise DelegationError("TTL must be between 1 second and 30 days")
+        now=time.time(); expires=now+float(ttl_seconds); conn=get_conn()
+        try:
+            if parent_delegation_id:
+                p=self._decode(self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",(parent_delegation_id,)).fetchone())
+                if not p or p.tenant_id!=tenant_id or p.child_agent_id!=parent_agent_id or p.revoked_at is not None or p.expires_at<=now:
+                    raise DelegationError("Parent delegation is not active for this agent")
+                if not all(self._matches(s,p.scopes) for s in scopes):
+                    raise DelegationError("Child scopes exceed parent authority")
+                if expires>p.expires_at:
+                    raise DelegationError("Child delegation cannot outlive its parent")
+            identifier=delegation_id or str(uuid.uuid4())
+            self._execute(conn,"INSERT INTO agent_delegations (delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at) VALUES (?,?,?,?,?,?,?,?,NULL)",(identifier,tenant_id,parent_agent_id,child_agent_id,json.dumps(sorted(scopes)),expires,now,parent_delegation_id))
+            conn.commit()
+            return Delegation(identifier,tenant_id,parent_agent_id,child_agent_id,frozenset(scopes),expires,now,parent_delegation_id,None)
+        except Exception:
+            conn.rollback(); raise
+        finally: conn.close()
+
+    def authorize(self, delegation_id, *, tenant_id, parent_agent_id, child_agent_id, scope, now=None):
+        ensure_migrated(); now=time.time() if now is None else now; conn=get_conn()
+        try:
+            item=self._decode(self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",(delegation_id,)).fetchone())
+            if not item or item.tenant_id!=tenant_id or item.parent_agent_id!=parent_agent_id or item.child_agent_id!=child_agent_id or item.revoked_at is not None or item.expires_at<=now or not self._matches(scope,item.scopes): return False
+            seen={item.delegation_id}; parent_id=item.parent_delegation_id; expected_child=item.parent_agent_id
+            while parent_id:
+                if parent_id in seen: return False
+                seen.add(parent_id)
+                p=self._decode(self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",(parent_id,)).fetchone())
+                if not p or p.tenant_id!=tenant_id or p.child_agent_id!=expected_child or p.revoked_at is not None or p.expires_at<=now or not self._matches(scope,p.scopes): return False
+                expected_child=p.parent_agent_id; parent_id=p.parent_delegation_id
             return True
+        finally: conn.close()
 
-    def authorize(
-        self,
-        delegation_id: str,
-        *,
-        tenant_id: str,
-        parent_agent_id: str,
-        child_agent_id: str,
-        scope: str,
-        now: float | None = None,
-    ) -> bool:
-        now = time.time() if now is None else now
-        with self._lock:
-            item = self._items.get(delegation_id)
-            return bool(
-                item
-                and item.revoked_at is None
-                and item.expires_at > now
-                and item.tenant_id == tenant_id
-                and item.parent_agent_id == parent_agent_id
-                and item.child_agent_id == child_agent_id
-                and any(
-                    scope == s or (s.endswith(".*") and scope.startswith(s[:-1]))
-                    for s in item.scopes
-                )
-            )
+    def revoke(self, delegation_id, *, tenant_id):
+        ensure_migrated(); conn=get_conn()
+        try:
+            rows=self._execute(conn,"SELECT delegation_id,parent_delegation_id FROM agent_delegations WHERE tenant_id=?",(tenant_id,)).fetchall()
+            root=self._execute(conn,"SELECT delegation_id FROM agent_delegations WHERE delegation_id=? AND tenant_id=?",(delegation_id,tenant_id)).fetchone()
+            if not root: return []
+            children={}
+            for child,parent in rows:
+                if parent: children.setdefault(parent,[]).append(child)
+            revoked=[]; pending=[delegation_id]
+            while pending:
+                current=pending.pop()
+                if current in revoked: continue
+                revoked.append(current); pending.extend(children.get(current,[]))
+            now=time.time()
+            for item in revoked:
+                self._execute(conn,"UPDATE agent_delegations SET revoked_at=COALESCE(revoked_at,?) WHERE delegation_id=? AND tenant_id=?",(now,item,tenant_id))
+            conn.commit(); return revoked
+        except Exception:
+            conn.rollback(); raise
+        finally: conn.close()
+
+    def list(self, tenant_id, limit=200):
+        ensure_migrated(); conn=get_conn()
+        try:
+            rows=self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",(tenant_id,max(1,min(int(limit),500))).fetchall()
+            return [self._decode(r) for r in rows]
+        finally: conn.close()
