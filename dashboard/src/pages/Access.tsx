@@ -124,11 +124,12 @@ export default function Access() {
         <div className="border-b border-line p-4"><h3 className="font-medium text-paper">Cross-agent lineage</h3><p className="text-xs text-dim">Value-free event edges: parent → child → tool → opaque data IDs.</p></div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-xs">
-            <thead className="text-faint"><tr className="border-b border-line">{['Agent chain', 'Event / tool', 'Data IDs', 'Time'].map((h) => <th key={h} className="px-4 py-2 font-normal">{h}</th>)}</tr></thead>
+            <thead className="text-faint"><tr className="border-b border-line">{['Agent chain', 'Event / tool', 'Data IDs', 'Trace / grant', 'Time'].map((h) => <th key={h} className="px-4 py-2 font-normal">{h}</th>)}</tr></thead>
             <tbody>{(lineage.data?.events || []).map((e) => <tr key={e.event_id} className="border-b border-line/60">
               <td className="px-4 py-3 font-mono text-paper">{e.parent_agent_id ? e.parent_agent_id + ' → ' : ''}{e.agent_id}</td>
               <td className="px-4 py-3 text-dim">{e.event_kind}{e.tool_name ? ' · ' + e.tool_name : ''}</td>
               <td className="px-4 py-3 text-dim">{e.data_ids.join(', ') || '—'}</td>
+              <td className="px-4 py-3 font-mono text-faint">{e.trace_id || '—'}<div>{e.delegation_id || 'root'}</div></td>
               <td className="px-4 py-3 text-dim">{new Date(e.created_at * 1000).toLocaleString()}</td>
             </tr>)}</tbody>
           </table>
