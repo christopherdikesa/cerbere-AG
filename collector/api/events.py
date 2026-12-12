@@ -7,6 +7,7 @@ import json
 from flask import current_app, g, jsonify, request
 
 from agentguard.event_contract import AgentEvent, EventKind
+from agentguard.delegation import DelegationRegistry
 from collector.api.helpers import (
     _db_run,
     _reject_if_agent_disconnected,
@@ -63,6 +64,26 @@ def receive_agent_event():
         event = AgentEvent.model_validate(payload)
     except (TypeError, ValueError) as exc:
         return jsonify({"error": "Invalid AgentEvent", "detail": str(exc)[:300]}), 400
+
+    delegation_id = str(event.metadata.get("delegation_id") or "").strip() or None
+    if event.parent_agent_id:
+        if not delegation_id:
+            return jsonify({"error": "Delegated events require a delegation ID"}), 403
+        scope = (
+            "tools." + event.tool_name.strip().lower()
+            if event.tool_name
+            else "events.lifecycle"
+        )
+        if not DelegationRegistry().authorize(
+            delegation_id,
+            tenant_id=event.tenant_id,
+            parent_agent_id=event.parent_agent_id,
+            child_agent_id=event.agent_id,
+            scope=scope,
+        ):
+            return jsonify({"error": "Delegation is absent, expired, revoked or out of scope"}), 403
+    elif delegation_id:
+        return jsonify({"error": "A delegation ID requires a parent agent identity"}), 400
 
     event_data = event.model_dump(mode="json")
     session_id = event.session_id or event.event_id
@@ -179,6 +200,20 @@ def receive_agent_event():
                     event.timestamp,
                 ),
             )
+        data_ids = [record.data_id for record in event.provenance_records]
+        cur.execute(
+            f"""INSERT INTO agent_lineage_events (
+                event_id, tenant_id, org_id, trace_id, parent_agent_id, agent_id,
+                delegation_id, event_kind, tool_name, data_ids, created_at
+            ) VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+            ON CONFLICT (event_id) DO NOTHING""",
+            (
+                event.event_id, event.tenant_id, event.org_id,
+                event.correlation_id or session_id, event.parent_agent_id,
+                event.agent_id, delegation_id, event.kind.value, event.tool_name,
+                json.dumps(data_ids), event.timestamp,
+            ),
+        )
         conn.commit()
     except Exception:
         conn.rollback()
