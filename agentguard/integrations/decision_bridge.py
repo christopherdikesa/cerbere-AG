@@ -150,10 +150,26 @@ def authorize_native_event(
     # A post-tool or lifecycle failure cannot undo the host's completed action.
     # Never convert telemetry delivery errors into a retroactive denial.
     try:
+        from agentguard.lineage import build_provenance_records
+
+        input_records = build_provenance_records(
+            event.arguments or {},
+            source=f"native.tool.input:{event.tool_name}",
+            classification=(event.metadata or {}).get("taint_level", "INTERNAL"),
+            transformation="observed_input",
+        )
+        result_records = build_provenance_records(
+            getattr(event, "result", None),
+            source=f"native.tool.result:{event.tool_name}",
+            classification="UNTRUSTED",
+            transformation="observed_result",
+            parent_data_ids=[record["data_id"] for record in input_records],
+        )
         guard._emit_agent_event(
             event.event_kind,
             tool_name=event.tool_name,
             metadata=event.metadata or {},
+            provenance_records=input_records + result_records,
         )
         guard.flush()
     except Exception:
