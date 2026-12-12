@@ -82,6 +82,7 @@ def receive_agent_event():
             parent_agent_id=event.parent_agent_id,
             child_agent_id=event.agent_id,
             scope=scope,
+            org_id=event.org_id,
         ):
             return jsonify({"error": "Delegation is absent, expired, revoked or out of scope"}), 403
     elif delegation_id:
@@ -103,6 +104,7 @@ def receive_agent_event():
                 parent_agent_id=event.parent_agent_id,
                 child_agent_id=event.agent_id,
                 scope=scope,
+                org_id=event.org_id,
             )
         )
     current_data_ids = {record.data_id for record in event.provenance_records}
