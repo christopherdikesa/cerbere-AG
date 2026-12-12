@@ -68,6 +68,22 @@ def revoke_delegation(delegation_id):
     _audit(identity,"delegation.revoke","delegation",delegation_id,{"revoked_descendants":len(revoked)})
     return jsonify({"revoked":revoked,"count":len(revoked)})
 
+@security_bp.post("/delegations/authorize")
+@require_auth
+def authorize_delegation():
+    """Runtime authorization endpoint; child identity comes only from its API key."""
+    identity=resolve_full_identity()
+    if not identity or getattr(identity.identity_type,"value",identity.identity_type)!="agent":
+        return jsonify({"allowed":False,"error":"agent identity required"}),403
+    data=request.get_json(silent=True) or {}
+    parent=str(data.get("parent_agent_id") or "")
+    delegation_id=str(data.get("delegation_id") or "")
+    scope=str(data.get("scope") or "")
+    if not parent or not delegation_id or not scope or len(scope)>256:
+        return jsonify({"allowed":False,"error":"parent, delegation and scope are required"}),400
+    allowed=registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=identity.subject_id,scope=scope)
+    return jsonify({"allowed":allowed}), (200 if allowed else 403)
+
 @security_bp.post("/lineage")
 @require_auth
 def ingest_lineage():
@@ -80,7 +96,7 @@ def ingest_lineage():
         return jsonify({"error":"event agent identity does not match authenticated principal"}),403
     parent=str(data.get("parent_agent_id") or "") or None
     delegation_id=str(data.get("delegation_id") or "") or None
-    if parent and (not delegation_id or not registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=agent_id,scope="lineage:write")):
+    if parent and (not delegation_id or not registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=agent_id,scope=("tools." + str(data.get("tool_name") or "").strip().lower()) if data.get("tool_name") else "events.lifecycle")):
         return jsonify({"error":"active lineage delegation required"}),403
     data_ids=data.get("data_ids",[])
     if not isinstance(data_ids,list) or len(data_ids)>128 or not all(isinstance(x,str) and len(x)<=128 for x in data_ids):
