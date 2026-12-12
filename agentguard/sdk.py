@@ -1423,6 +1423,42 @@ class AgentGuard:
         span.taint_level = taint_level
         span.risk_score = decision.risk_score
 
+    def _verify_delegated_tool_scope(self, tool_name: str) -> None:
+        parent_agent_id = os.getenv("AGENTGUARD_PARENT_AGENT_ID", "").strip()
+        if not parent_agent_id:
+            return
+        delegation_id = os.getenv("AGENTGUARD_DELEGATION_ID", "").strip()
+        if not delegation_id:
+            raise SecurityException(
+                "AgentGuard DENY: delegated agent is missing AGENTGUARD_DELEGATION_ID"
+            )
+        try:
+            response = requests.post(
+                f"{self.collector_url.rstrip('/')}/api/security/delegations/authorize",
+                headers=self._headers(),
+                json={
+                    "parent_agent_id": parent_agent_id,
+                    "delegation_id": delegation_id,
+                    "scope": "tools." + tool_name.strip().lower(),
+                },
+                timeout=min(2.0, self.collector_timeout),
+            )
+            if response.status_code == 403:
+                raise SecurityException(
+                    "AgentGuard DENY: delegated tool scope is absent, expired or revoked"
+                )
+            response.raise_for_status()
+            if response.json().get("allowed") is not True:
+                raise SecurityException(
+                    "AgentGuard DENY: delegated authority could not be verified"
+                )
+        except SecurityException:
+            raise
+        except Exception as exc:
+            raise SecurityException(
+                "AgentGuard DENY: delegated authority service unavailable"
+            ) from exc
+
     def _execute_guarded_tool(
         self,
         tool_name: str,
@@ -1430,6 +1466,7 @@ class AgentGuard:
         func: Callable,
     ):
         self._ensure_connected()
+        self._verify_delegated_tool_scope(tool_name)
         self._refresh_runtime_mode()
 
         span_id = uuid7()
