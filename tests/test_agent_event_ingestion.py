@@ -24,7 +24,7 @@ def test_canonical_event_ingestion_uses_authenticated_identity(app, monkeypatch)
     with app.test_request_context("/api/events", method="POST", json=payload):
         g.tenant_id = "tenant-trusted"
         g.org_id = "org-trusted"
-        response, status = events.receive_agent_event()
+        _response, status = events.receive_agent_event()
 
     assert status == 202
     assert response.get_json()["accepted"] is True
