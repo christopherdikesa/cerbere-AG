@@ -1,5 +1,6 @@
 """AgentGuard Collector — modular package."""
 
+
 # ✅ Backward compatibility exports
 # Backward-compatible lazy application factory. Importing collector.db or
 # collector.migrations must not pull in the Flask app and optional runtime deps.
