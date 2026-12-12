@@ -630,6 +630,8 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
         )
         self._redis = _shared_redis()
         self.routing_mode = os.getenv("AGENTGUARD_JUDGE_ROUTING", "adaptive").strip().lower()
+        if self.routing_mode not in {"adaptive", "static"}:
+            raise ValueError("AGENTGUARD_JUDGE_ROUTING must be adaptive or static")
         self._provider_stats: dict[str, dict[str, float]] = {}
 
     def _load_provider_stats(self) -> dict[str, dict[str, float]]:
