@@ -158,7 +158,7 @@ def authorize_delegation():
     if not parent or not delegation_id:
         _audit(identity,"delegation.authorize.deny","agent",identity.subject_id,{"reason":"incomplete_delegation_context","scope":scope})
         return jsonify({"allowed":False,"error":"parent and delegation must be supplied together"}),403
-    allowed=registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=identity.subject_id,scope=scope)
+    allowed=registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=identity.subject_id,scope=scope,org_id=identity.org_id)
     if not allowed:
         _audit(identity,"delegation.authorize.deny","agent",identity.subject_id,{"reason":"invalid_expired_revoked_or_out_of_scope","parent_agent_id":parent,"delegation_id":delegation_id,"scope":scope})
     return jsonify({"allowed":allowed}), (200 if allowed else 403)
@@ -175,7 +175,7 @@ def ingest_lineage():
         return jsonify({"error":"event agent identity does not match authenticated principal"}),403
     parent=str(data.get("parent_agent_id") or "") or None
     delegation_id=str(data.get("delegation_id") or "") or None
-    if parent and (not delegation_id or not registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=agent_id,scope=("tools." + str(data.get("tool_name") or "").strip().lower()) if data.get("tool_name") else "events.lifecycle")):
+    if parent and (not delegation_id or not registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=agent_id,scope=("tools." + str(data.get("tool_name") or "").strip().lower()) if data.get("tool_name") else "events.lifecycle",org_id=identity.org_id)):
         return jsonify({"error":"active lineage delegation required"}),403
     if not parent and delegation_id:
         return jsonify({"error":"delegation ID requires parent identity"}),400
