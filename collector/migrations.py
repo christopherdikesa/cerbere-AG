@@ -179,18 +179,7 @@ def _m0005_multi_agent_authority(ctx: Ctx) -> None:
         PRIMARY KEY(tenant_id, org_id, user_id, permission))""")
 
 
-def _m0006_data_provenance_index(ctx: Ctx) -> None:
-    """Ensure canonical value-free data provenance exists on every backend."""
-    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_data_provenance (
-        event_id TEXT NOT NULL, data_id TEXT NOT NULL, tenant_id TEXT NOT NULL,
-        org_id TEXT NOT NULL, agent_id TEXT NOT NULL, session_id TEXT NOT NULL,
-        parent_data_ids TEXT NOT NULL, classification TEXT NOT NULL,
-        source TEXT NOT NULL, transformation TEXT NOT NULL,
-        content_sha256 TEXT NULL, occurred_at DOUBLE PRECISION NOT NULL,
-        received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY(event_id, data_id))""")
-    ctx.create_index("idx_agent_data_provenance_tenant", "agent_data_provenance", "tenant_id, org_id, occurred_at")
-    ctx.create_index("idx_agent_data_provenance_data", "agent_data_provenance", "data_id")
+
 
 
 
