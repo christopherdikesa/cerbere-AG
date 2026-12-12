@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { get, post, put } from '../lib/api'
 import { Button, ErrorNote, Panel, useToast } from '../components/ui'
@@ -23,6 +23,7 @@ export default function Access() {
   const [child, setChild] = useState('')
   const [scopes, setScopes] = useState('tools.read, tools.write')
   const [ttl, setTtl] = useState('3600')
+  const [parentDelegation, setParentDelegation] = useState('')
   const [userId, setUserId] = useState('')
   const [selectedPermission, setSelectedPermission] = useState('')
   const [effect, setEffect] = useState<'allow' | 'deny'>('deny')
@@ -50,6 +51,7 @@ export default function Access() {
       parent_agent_id: parent.trim(), child_agent_id: child.trim(),
       scopes: scopes.split(',').map((s) => s.trim()).filter(Boolean),
       ttl_seconds: Number(ttl),
+      ...(parentDelegation.trim() ? { parent_delegation_id: parentDelegation.trim() } : {}),
     }),
     onSuccess: () => {
       toast('Delegation created.')
@@ -76,10 +78,12 @@ export default function Access() {
   })
   const active = useMemo(() => (delegations.data?.delegations || []).filter((d) => d.active).length, [delegations.data])
 
-  const loadUserAccess = () => {
+  useEffect(() => {
     const rows = userAccess.data?.overrides || []
     setOverrides(rows.map((x) => ({ permission: x.permission, effect: x.effect })))
-  }
+  }, [userAccess.data])
+
+  const loadUserAccess = () => { void userAccess.refetch() }
 
   return (
     <div className="space-y-5">
@@ -98,6 +102,7 @@ export default function Access() {
           <label className="text-xs text-dim">Child agent ID<input value={child} onChange={(e) => setChild(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
           <label className="text-xs text-dim md:col-span-2">Scopes (comma-separated; use a.* for a scope family)<input value={scopes} onChange={(e) => setScopes(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
           <label className="text-xs text-dim">TTL seconds<input type="number" min="1" max="2592000" value={ttl} onChange={(e) => setTtl(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
+          <label className="text-xs text-dim">Parent delegation ID (for a sub-delegation)<input value={parentDelegation} onChange={(e) => setParentDelegation(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
           <div className="flex items-end"><Button disabled={!parent.trim() || !child.trim() || !scopes.trim() || create.isPending} onClick={() => create.mutate()}>Create delegation</Button></div>
         </div>
         {delegations.isError && <div className="px-4 pb-3"><ErrorNote message={(delegations.error as Error).message} /></div>}
