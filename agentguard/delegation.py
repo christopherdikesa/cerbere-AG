@@ -47,7 +47,7 @@ class DelegationRegistry:
             raise DelegationError("Verified, non-self tenant and agent identities are required")
         if not scopes or len(scopes)>64 or any(len(s)>256 for s in scopes):
             raise DelegationError("Delegation requires 1–64 valid scopes")
-        if ttl_seconds<=0 or ttl_seconds>30*86400:
+        if ttl_seconds<1 or ttl_seconds>30*86400:
             raise DelegationError("TTL must be between 1 second and 30 days")
         now=time.time(); expires=now+float(ttl_seconds); conn=get_conn()
         try:
