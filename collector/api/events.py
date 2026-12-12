@@ -89,6 +89,37 @@ def receive_agent_event():
     elif DelegationRegistry().is_required(event.tenant_id, event.agent_id):
         return jsonify({"error": "This agent identity is delegated-only and must present its active parent grant"}), 403
 
+    allowed_provenance_agents = {event.agent_id}
+    if event.parent_agent_id and delegation_id:
+        scope = (
+            "tools." + event.tool_name.strip().lower()
+            if event.tool_name
+            else "events.lifecycle"
+        )
+        allowed_provenance_agents.update(
+            DelegationRegistry().ancestor_agent_ids(
+                delegation_id,
+                tenant_id=event.tenant_id,
+                parent_agent_id=event.parent_agent_id,
+                child_agent_id=event.agent_id,
+                scope=scope,
+            )
+        )
+    current_data_ids = {record.data_id for record in event.provenance_records}
+    for record in event.provenance_records:
+        for parent_data_id in record.parent_data_ids:
+            if parent_data_id in current_data_ids:
+                continue
+            placeholders = ", ".join([sql_placeholder()] * len(allowed_provenance_agents))
+            params = [event.tenant_id, event.org_id, parent_data_id, *sorted(allowed_provenance_agents)]
+            known, _ = _db_run(
+                f"SELECT 1 FROM agent_data_provenance WHERE tenant_id = {sql_placeholder()} AND org_id = {sql_placeholder()} AND data_id = {sql_placeholder()} AND agent_id IN ({placeholders}) LIMIT 1",
+                tuple(params),
+                fetch="one",
+            )
+            if known is None:
+                return jsonify({"error": "Provenance parent data ID is unknown or outside the verified agent ancestry"}), 400
+
     event_data = event.model_dump(mode="json")
     session_id = event.session_id or event.event_id
     event_data["session_id"] = session_id
