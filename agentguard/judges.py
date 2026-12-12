@@ -654,7 +654,7 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
             failures = metric.get("failures", 0.0)
             failure_rate = failures / attempts
             latency = metric.get("latency_ms", 800.0)
-            return latency * (1.0 + 5.0 * failure_rate)
+            return latency + (1500.0 * failure_rate)
         return sorted(self.providers, key=score)
 
     def _record_provider_result(self, name: str, latency_ms: float, success: bool) -> None:
