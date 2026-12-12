@@ -1,7 +1,7 @@
 import pytest
 
-from agentguard.sdk import AgentGuard
 from agentguard.models import SecurityException
+from agentguard.sdk import AgentGuard
 
 
 class DummyGuard:
