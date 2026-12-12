@@ -4,6 +4,7 @@ import json
 import time
 import uuid
 from flask import Blueprint, jsonify, request
+
 from agentguard.delegation import DelegationError, DelegationRegistry
 from collector.auth import require_auth, resolve_full_identity
 from collector.db import get_conn, is_postgres
