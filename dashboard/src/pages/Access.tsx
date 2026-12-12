@@ -8,10 +8,11 @@ type Delegation = {
   scopes: string[]; expires_at: number; created_at: number
   parent_delegation_id: string | null; revoked_at: number | null; active: boolean
 }
+type Provenance = { data_id: string; parent_data_ids: string[]; classification: string; source: string; transformation: string }
 type Lineage = {
   event_id: string; trace_id: string | null; parent_agent_id: string | null
   agent_id: string; delegation_id: string | null; event_kind: string
-  tool_name: string | null; data_ids: string[]; created_at: number
+  tool_name: string | null; data_ids: string[]; provenance: Provenance[]; created_at: number
 }
 type PermissionCatalog = { permissions: string[]; roles: string[] }
 type Override = { permission: string; effect: 'allow' | 'deny' }
@@ -130,7 +131,7 @@ export default function Access() {
             <tbody>{(lineage.data?.events || []).map((e) => <tr key={e.event_id} className="border-b border-line/60">
               <td className="px-4 py-3 font-mono text-paper">{e.parent_agent_id ? e.parent_agent_id + ' → ' : ''}{e.agent_id}</td>
               <td className="px-4 py-3 text-dim">{e.event_kind}{e.tool_name ? ' · ' + e.tool_name : ''}</td>
-              <td className="px-4 py-3 text-dim">{e.data_ids.join(', ') || '—'}</td>
+              <td className="px-4 py-3 text-dim">{e.provenance?.map((p) => `${p.data_id.slice(0, 16)} ← ${p.parent_data_ids.map((id) => id.slice(0, 16)).join(', ') || 'source'} [${p.classification}]`).join(' · ') || e.data_ids.join(', ') || '—'}</td>
               <td className="px-4 py-3 font-mono text-faint">{e.trace_id || '—'}<div>{e.delegation_id || 'root'}</div></td>
               <td className="px-4 py-3 text-dim">{new Date(e.created_at * 1000).toLocaleString()}</td>
             </tr>)}</tbody>
