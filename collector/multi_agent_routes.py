@@ -99,13 +99,12 @@ def revoke_delegation(delegation_id):
         target=registry.get(delegation_id)
         if target is None or target.tenant_id != identity.tenant_id:
             return jsonify({"error":"delegation not found"}),404
-        if getattr(identity.role,"value",identity.role) != "admin":
-            conn=get_conn()
-            try:
-                row=_sql(conn,"SELECT agent_id FROM agents WHERE agent_id=? AND org_id=? AND tenant_id=?",(target.parent_agent_id,identity.org_id,identity.tenant_id)).fetchone()
-            finally: conn.close()
-            if row is None:
-                return jsonify({"error":"delegation is outside your organization"}),403
+        conn=get_conn()
+        try:
+            row=_sql(conn,"SELECT agent_id FROM agents WHERE agent_id=? AND org_id=? AND tenant_id=?",(target.parent_agent_id,identity.org_id,identity.tenant_id)).fetchone()
+        finally: conn.close()
+        if row is None:
+            return jsonify({"error":"delegation is outside your organization"}),403
     elif identity_type == "agent":
         target=registry.get(delegation_id)
         if target is None or target.tenant_id!=identity.tenant_id or target.parent_agent_id!=identity.subject_id:
