@@ -152,10 +152,15 @@ def authorize_delegation():
         # The server, not local environment variables, decides whether this
         # authenticated agent is allowed to operate as an independent root.
         allowed=not registry.is_required(identity.tenant_id,identity.subject_id)
+        if not allowed:
+            _audit(identity,"delegation.authorize.deny","agent",identity.subject_id,{"reason":"delegated_context_required","scope":scope})
         return jsonify({"allowed":allowed,"delegation_required":not allowed}), (200 if allowed else 403)
     if not parent or not delegation_id:
+        _audit(identity,"delegation.authorize.deny","agent",identity.subject_id,{"reason":"incomplete_delegation_context","scope":scope})
         return jsonify({"allowed":False,"error":"parent and delegation must be supplied together"}),403
     allowed=registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=identity.subject_id,scope=scope)
+    if not allowed:
+        _audit(identity,"delegation.authorize.deny","agent",identity.subject_id,{"reason":"invalid_expired_revoked_or_out_of_scope","parent_agent_id":parent,"delegation_id":delegation_id,"scope":scope})
     return jsonify({"allowed":allowed}), (200 if allowed else 403)
 
 @security_bp.post("/lineage")
