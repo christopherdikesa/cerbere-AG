@@ -11,7 +11,7 @@ A child grant is accepted only when:
 - the child expiry does not exceed the parent expiry;
 - the grant does not delegate to itself.
 
-Use tools.* for all tool scopes or narrow grants such as tools.read, tools.write, tools.shell, or tools.mcp:server:tool. Scope matching is case-sensitive except that native adapters normalize tool names to lowercase. Avoid broad grants unless the child actually needs them.
+Use tools.* for all tool scopes or narrow grants such as tools.read, tools.write, tools.shell, or tools.mcp:server:tool. A parent must also receive the explicit delegations:delegate scope before it can create descendant grants; this scope must be present throughout the ancestor chain. A child grant does not inherit delegations:delegate unless it is explicitly included in the attenuated child scope set. Scope matching is case-sensitive except that native adapters normalize tool names to lowercase. Avoid broad grants unless the child actually needs them.
 
 ## Runtime enforcement
 
