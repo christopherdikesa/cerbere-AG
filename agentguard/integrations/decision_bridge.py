@@ -102,6 +102,29 @@ def authorize_native_event(
 
     if is_pre_tool:
         try:
+            parent_agent_id = os.getenv("AGENTGUARD_PARENT_AGENT_ID", "").strip()
+            if parent_agent_id:
+                delegation_id = os.getenv("AGENTGUARD_DELEGATION_ID", "").strip()
+                if not delegation_id:
+                    raise PermissionError("Delegated agent is missing AGENTGUARD_DELEGATION_ID")
+                import requests
+
+                scope = "tools." + str(getattr(event, "tool_name", "") or "").strip().lower()
+                response = requests.post(
+                    collector_url.rstrip("/") + "/api/security/delegations/authorize",
+                    headers={"X-API-Key": api_key},
+                    json={
+                        "parent_agent_id": parent_agent_id,
+                        "delegation_id": delegation_id,
+                        "scope": scope,
+                    },
+                    timeout=float(os.getenv("AGENTGUARD_DELEGATION_TIMEOUT", "2.0")),
+                )
+                if response.status_code == 403:
+                    raise PermissionError("Cerbere denied this action: delegated scope is absent, expired or revoked")
+                response.raise_for_status()
+                if response.json().get("allowed") is not True:
+                    raise PermissionError("Cerbere could not verify delegated authority")
             # The host owns execution; this no-op lets AgentGuard evaluate and
             # authorize the exact normalized tool call before the host proceeds.
             guard.guard_tool_call(
