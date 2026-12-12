@@ -1426,6 +1426,9 @@ class AgentGuard:
     def _verify_delegated_tool_scope(self, tool_name: str) -> None:
         parent_agent_id = os.getenv("AGENTGUARD_PARENT_AGENT_ID", "").strip()
         delegation_id = os.getenv("AGENTGUARD_DELEGATION_ID", "").strip()
+        if not self.api_key and not parent_agent_id and not delegation_id:
+            # Explicit local/offline SDK mode has no collector identity to bind.
+            return
         try:
             response = requests.post(
                 f"{self.collector_url.rstrip('/')}/api/security/delegations/authorize",
