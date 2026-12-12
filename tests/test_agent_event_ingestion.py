@@ -77,6 +77,17 @@ def test_canonical_event_ingestion_persists_value_free_provenance(app, monkeypat
 
     monkeypatch.setattr(events, "_reject_if_agent_disconnected", lambda: None)
     monkeypatch.setattr(events, "_request_agent_id", lambda: "agent-authenticated")
+    from collector.migrations import ensure_migrated
+    ensure_migrated()
+    _db_run(
+        """INSERT INTO agent_data_provenance
+           (event_id,data_id,tenant_id,org_id,agent_id,session_id,parent_data_ids,
+            classification,source,transformation,content_sha256,occurred_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ("event-source-0001","data-source-001","tenant-trusted","org-trusted",
+         "agent-authenticated","session-source","[]","INTERNAL","tool:source",
+         "observed",None,1700000001.0),
+    )
     payload = {
         "event_id": "event-provenance-0001",
         "kind": "tool.result",
