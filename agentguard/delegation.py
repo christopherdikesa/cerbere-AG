@@ -143,6 +143,43 @@ class DelegationRegistry:
             conn.rollback(); raise
         finally: conn.close()
 
+    def ancestor_agent_ids(self, delegation_id, *, tenant_id, parent_agent_id, child_agent_id, scope):
+        """Return verified ancestors for provenance joins; invalid chains return an empty set."""
+        ensure_migrated()
+        conn = get_conn()
+        try:
+            item = self._decode(self._execute(
+                conn,
+                "SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",
+                (delegation_id,),
+            ).fetchone())
+            if (
+                not item or item.tenant_id != tenant_id
+                or item.parent_agent_id != parent_agent_id
+                or item.child_agent_id != child_agent_id
+                or not self._chain_allows(conn, item, scope, time.time())
+            ):
+                return set()
+            ancestors = {item.parent_agent_id}
+            parent_id = item.parent_delegation_id
+            seen = {item.delegation_id}
+            while parent_id:
+                if parent_id in seen:
+                    return set()
+                seen.add(parent_id)
+                parent = self._decode(self._execute(
+                    conn,
+                    "SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",
+                    (parent_id,),
+                ).fetchone())
+                if not parent or parent.tenant_id != tenant_id:
+                    return set()
+                ancestors.add(parent.parent_agent_id)
+                parent_id = parent.parent_delegation_id
+            return ancestors
+        finally:
+            conn.close()
+
     def is_required(self, tenant_id: str, agent_id: str) -> bool:
         """Return whether this agent identity is bound to delegated-only execution."""
         ensure_migrated()
