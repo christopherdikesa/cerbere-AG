@@ -40,7 +40,7 @@ class DelegationRegistry:
     def _matches(scope, allowed):
         return any(scope==s or (s.endswith(".*") and scope.startswith(s[:-1])) for s in allowed)
 
-    def grant(self, *, tenant_id, parent_agent_id, child_agent_id, scopes, ttl_seconds, parent_delegation_id=None, delegation_id=None):
+    def grant(self, *, tenant_id, parent_agent_id, child_agent_id, scopes, ttl_seconds, parent_delegation_id=None, delegation_id=None, org_id=None):
         ensure_migrated()
         scopes={str(s).strip() for s in scopes if str(s).strip()}
         if not tenant_id or not parent_agent_id or not child_agent_id or parent_agent_id==child_agent_id:
@@ -61,6 +61,17 @@ class DelegationRegistry:
                     raise DelegationError("Child delegation cannot outlive its parent")
             identifier=delegation_id or str(uuid.uuid4())
             self._execute(conn,"INSERT INTO agent_delegations (delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at) VALUES (?,?,?,?,?,?,?,?,NULL)",(identifier,tenant_id,parent_agent_id,child_agent_id,json.dumps(sorted(scopes)),expires,now,parent_delegation_id))
+            if org_id:
+                self._execute(
+                    conn,
+                    """INSERT INTO agent_delegation_requirements
+                       (tenant_id, org_id, agent_id, required, updated_at)
+                       VALUES (?, ?, ?, TRUE, ?)
+                       ON CONFLICT (tenant_id, agent_id) DO UPDATE SET
+                           org_id = excluded.org_id, required = TRUE,
+                           updated_at = excluded.updated_at""",
+                    (tenant_id, org_id, child_agent_id, now),
+                )
             conn.commit()
             return Delegation(identifier,tenant_id,parent_agent_id,child_agent_id,frozenset(scopes),expires,now,parent_delegation_id,None)
         except Exception:
@@ -103,6 +114,38 @@ class DelegationRegistry:
         except Exception:
             conn.rollback(); raise
         finally: conn.close()
+
+    def is_required(self, tenant_id: str, agent_id: str) -> bool:
+        """Return whether this agent identity is bound to delegated-only execution."""
+        ensure_migrated()
+        conn = get_conn()
+        try:
+            row = self._execute(
+                conn,
+                "SELECT required FROM agent_delegation_requirements WHERE tenant_id = ? AND agent_id = ?",
+                (tenant_id, agent_id),
+            ).fetchone()
+            return bool(row[0]) if row is not None else False
+        finally:
+            conn.close()
+
+    def clear_requirement(self, tenant_id: str, org_id: str, agent_id: str) -> bool:
+        """Explicit human promotion from delegated-only to independent root identity."""
+        ensure_migrated()
+        conn = get_conn()
+        try:
+            cur = self._execute(
+                conn,
+                "DELETE FROM agent_delegation_requirements WHERE tenant_id = ? AND org_id = ? AND agent_id = ?",
+                (tenant_id, org_id, agent_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def list(self, tenant_id, limit=200, org_id=None):
         ensure_migrated()
