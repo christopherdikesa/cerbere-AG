@@ -152,14 +152,25 @@ def authorize_native_event(
     try:
         from agentguard.lineage import build_provenance_records
 
+        masker = getattr(guard, "_masker", None)
+        safe_arguments = (
+            masker.mask_payload(event.arguments or {})
+            if masker is not None and hasattr(masker, "mask_payload")
+            else event.arguments or {}
+        )
+        safe_result = (
+            masker.mask_payload(event.result)
+            if masker is not None and hasattr(masker, "mask_payload")
+            else getattr(event, "result", None)
+        )
         input_records = build_provenance_records(
-            event.arguments or {},
+            safe_arguments,
             source=f"native.tool.input:{event.tool_name}",
             classification=(event.metadata or {}).get("taint_level", "INTERNAL"),
             transformation="observed_input",
         )
         result_records = build_provenance_records(
-            getattr(event, "result", None),
+            safe_result,
             source=f"native.tool.result:{event.tool_name}",
             classification="UNTRUSTED",
             transformation="observed_result",
