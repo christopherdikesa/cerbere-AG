@@ -4,6 +4,7 @@ Long string leaves are represented by SHA-256 IDs by default. Deployments may
 set AGENTGUARD_LINEAGE_HMAC_KEY to prevent offline guessing of low-entropy
 values. Raw values are never returned in provenance records.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -16,6 +17,7 @@ _ALLOWED = {"PUBLIC", "INTERNAL", "CONFIDENTIAL", "SECRET", "UNTRUSTED", "MALICI
 
 def _string_leaves(value: Any, limit: int = 64):
     found = []
+
     def walk(item):
         if len(found) >= limit:
             return
@@ -32,6 +34,7 @@ def _string_leaves(value: Any, limit: int = 64):
                 walk(child)
                 if len(found) >= limit:
                     break
+
     walk(value)
     return found
 

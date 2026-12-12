@@ -154,7 +154,6 @@ class Migration:
     apply: Callable[[Ctx], None]
 
 
-
 def _m0005_multi_agent_authority(ctx: Ctx) -> None:
     """Persistent delegations, value-free lineage and user-scoped RBAC."""
     ctx.execute("""CREATE TABLE IF NOT EXISTS agent_delegations (
@@ -163,24 +162,26 @@ def _m0005_multi_agent_authority(ctx: Ctx) -> None:
         scopes TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL,
         created_at DOUBLE PRECISION NOT NULL, parent_delegation_id TEXT NULL,
         revoked_at DOUBLE PRECISION NULL)""")
-    ctx.create_index("idx_agent_delegations_tenant", "agent_delegations", "tenant_id, created_at")
-    ctx.create_index("idx_agent_delegations_parent", "agent_delegations", "parent_delegation_id")
+    ctx.create_index(
+        "idx_agent_delegations_tenant", "agent_delegations", "tenant_id, created_at"
+    )
+    ctx.create_index(
+        "idx_agent_delegations_parent", "agent_delegations", "parent_delegation_id"
+    )
     ctx.execute("""CREATE TABLE IF NOT EXISTS agent_lineage_events (
         event_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, org_id TEXT NOT NULL,
         trace_id TEXT NULL, parent_agent_id TEXT NULL, agent_id TEXT NOT NULL,
         delegation_id TEXT NULL, event_kind TEXT NOT NULL, tool_name TEXT NULL,
         data_ids TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL)""")
-    ctx.create_index("idx_agent_lineage_tenant_time", "agent_lineage_events", "tenant_id, created_at")
+    ctx.create_index(
+        "idx_agent_lineage_tenant_time", "agent_lineage_events", "tenant_id, created_at"
+    )
     ctx.create_index("idx_agent_lineage_trace", "agent_lineage_events", "trace_id")
     ctx.execute("""CREATE TABLE IF NOT EXISTS user_permission_overrides (
         tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, user_id TEXT NOT NULL,
         permission TEXT NOT NULL, effect TEXT NOT NULL CHECK(effect IN ('allow','deny')),
         updated_by TEXT NOT NULL, updated_at DOUBLE PRECISION NOT NULL,
         PRIMARY KEY(tenant_id, org_id, user_id, permission))""")
-
-
-
-
 
 
 def _m0006_data_provenance_index(ctx: Ctx) -> None:
@@ -193,9 +194,14 @@ def _m0006_data_provenance_index(ctx: Ctx) -> None:
         content_sha256 TEXT NULL, occurred_at DOUBLE PRECISION NOT NULL,
         received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(event_id, data_id))""")
-    ctx.create_index("idx_agent_data_provenance_tenant", "agent_data_provenance", "tenant_id, org_id, occurred_at")
-    ctx.create_index("idx_agent_data_provenance_data", "agent_data_provenance", "data_id")
-
+    ctx.create_index(
+        "idx_agent_data_provenance_tenant",
+        "agent_data_provenance",
+        "tenant_id, org_id, occurred_at",
+    )
+    ctx.create_index(
+        "idx_agent_data_provenance_data", "agent_data_provenance", "data_id"
+    )
 
 
 def _m0007_delegated_agent_requirements(ctx: Ctx) -> None:
@@ -204,7 +210,11 @@ def _m0007_delegated_agent_requirements(ctx: Ctx) -> None:
         tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, agent_id TEXT NOT NULL,
         required BOOLEAN NOT NULL DEFAULT TRUE, updated_at DOUBLE PRECISION NOT NULL,
         PRIMARY KEY(tenant_id, agent_id))""")
-    ctx.create_index("idx_agent_delegation_requirements_org", "agent_delegation_requirements", "tenant_id, org_id")
+    ctx.create_index(
+        "idx_agent_delegation_requirements_org",
+        "agent_delegation_requirements",
+        "tenant_id, org_id",
+    )
 
 
 MIGRATIONS: list[Migration] = [

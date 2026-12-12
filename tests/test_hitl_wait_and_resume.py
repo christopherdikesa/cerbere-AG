@@ -40,8 +40,10 @@ def server(tmp_path, monkeypatch):
 
     class RootAuthorizationResponse:
         status_code = 200
+
         def raise_for_status(self):
             return None
+
         def json(self):
             return {"allowed": True, "delegation_required": False}
 

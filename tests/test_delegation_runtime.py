@@ -8,6 +8,7 @@ class DummyGuard:
     api_key = "child-api-key"
     collector_url = "https://collector.example"
     collector_timeout = 5.0
+
     def _headers(self):
         return {"X-API-Key": "child-api-key"}
 
@@ -18,8 +19,10 @@ def test_delegated_sdk_fails_closed_without_grant_id(monkeypatch):
 
     class Response:
         status_code = 403
+
         def raise_for_status(self):
             raise AssertionError("403 is handled as a policy denial")
+
         def json(self):
             return {"allowed": False}
 
@@ -35,8 +38,10 @@ def test_delegated_sdk_checks_scope_synchronously(monkeypatch):
 
     class Response:
         status_code = 200
+
         def raise_for_status(self):
             return None
+
         def json(self):
             return {"allowed": True}
 
@@ -59,15 +64,16 @@ def test_delegated_sdk_denies_revoked_scope(monkeypatch):
 
     class Response:
         status_code = 403
+
         def raise_for_status(self):
             raise AssertionError("403 is handled as a policy denial")
+
         def json(self):
             return {"allowed": False}
 
     monkeypatch.setattr("agentguard.sdk.requests.post", lambda *a, **k: Response())
     with pytest.raises(SecurityException, match="absent, expired or revoked"):
         AgentGuard._verify_delegated_tool_scope(DummyGuard(), "Shell")
-
 
 
 def test_root_sdk_also_checks_server_side_delegation_requirement(monkeypatch):
@@ -77,8 +83,10 @@ def test_root_sdk_also_checks_server_side_delegation_requirement(monkeypatch):
 
     class Response:
         status_code = 200
+
         def raise_for_status(self):
             return None
+
         def json(self):
             return {"allowed": True, "delegation_required": False}
 
@@ -90,7 +98,6 @@ def test_root_sdk_also_checks_server_side_delegation_requirement(monkeypatch):
     AgentGuard._verify_delegated_tool_scope(DummyGuard(), "Read")
     assert captured["json"]["parent_agent_id"] == ""
     assert captured["json"]["delegation_id"] == ""
-
 
 
 def test_uncredentialed_local_sdk_mode_does_not_claim_delegated_authority(monkeypatch):

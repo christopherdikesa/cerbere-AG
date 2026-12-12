@@ -46,7 +46,10 @@ def test_cursor_post_tool_use_redacts_secret_result():
         authorize=lambda event: None,
     )
     assert allowed
-    assert "ghp_abcdefghijklmnopqrstuvwxyz1234567890" not in response["updated_mcp_tool_output"]
+    assert (
+        "ghp_abcdefghijklmnopqrstuvwxyz1234567890"
+        not in response["updated_mcp_tool_output"]
+    )
 
 
 def test_cursor_non_mcp_post_tool_result_is_not_claimed_as_replaced():

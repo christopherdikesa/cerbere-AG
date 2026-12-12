@@ -84,11 +84,19 @@ def receive_agent_event():
             scope=scope,
             org_id=event.org_id,
         ):
-            return jsonify({"error": "Delegation is absent, expired, revoked or out of scope"}), 403
+            return jsonify(
+                {"error": "Delegation is absent, expired, revoked or out of scope"}
+            ), 403
     elif delegation_id:
-        return jsonify({"error": "A delegation ID requires a parent agent identity"}), 400
+        return jsonify(
+            {"error": "A delegation ID requires a parent agent identity"}
+        ), 400
     elif DelegationRegistry().is_required(event.tenant_id, event.agent_id):
-        return jsonify({"error": "This agent identity is delegated-only and must present its active parent grant"}), 403
+        return jsonify(
+            {
+                "error": "This agent identity is delegated-only and must present its active parent grant"
+            }
+        ), 403
 
     allowed_provenance_agents = {event.agent_id}
     if event.parent_agent_id and delegation_id:
@@ -112,15 +120,26 @@ def receive_agent_event():
         for parent_data_id in record.parent_data_ids:
             if parent_data_id in current_data_ids:
                 continue
-            placeholders = ", ".join([sql_placeholder()] * len(allowed_provenance_agents))
-            params = [event.tenant_id, event.org_id, parent_data_id, *sorted(allowed_provenance_agents)]
+            placeholders = ", ".join(
+                [sql_placeholder()] * len(allowed_provenance_agents)
+            )
+            params = [
+                event.tenant_id,
+                event.org_id,
+                parent_data_id,
+                *sorted(allowed_provenance_agents),
+            ]
             known, _ = _db_run(
                 f"SELECT 1 FROM agent_data_provenance WHERE tenant_id = {sql_placeholder()} AND org_id = {sql_placeholder()} AND data_id = {sql_placeholder()} AND agent_id IN ({placeholders}) LIMIT 1",
                 tuple(params),
                 fetch="one",
             )
             if known is None:
-                return jsonify({"error": "Provenance parent data ID is unknown or outside the verified agent ancestry"}), 400
+                return jsonify(
+                    {
+                        "error": "Provenance parent data ID is unknown or outside the verified agent ancestry"
+                    }
+                ), 400
 
     event_data = event.model_dump(mode="json")
     session_id = event.session_id or event.event_id
@@ -245,10 +264,17 @@ def receive_agent_event():
             ) VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
             ON CONFLICT (event_id) DO NOTHING""",
             (
-                event.event_id, event.tenant_id, event.org_id,
-                event.correlation_id or session_id, event.parent_agent_id,
-                event.agent_id, delegation_id, event.kind.value, event.tool_name,
-                json.dumps(data_ids), event.timestamp,
+                event.event_id,
+                event.tenant_id,
+                event.org_id,
+                event.correlation_id or session_id,
+                event.parent_agent_id,
+                event.agent_id,
+                delegation_id,
+                event.kind.value,
+                event.tool_name,
+                json.dumps(data_ids),
+                event.timestamp,
             ),
         )
         conn.commit()

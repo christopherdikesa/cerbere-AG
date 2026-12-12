@@ -78,15 +78,27 @@ def test_canonical_event_ingestion_persists_value_free_provenance(app, monkeypat
     monkeypatch.setattr(events, "_reject_if_agent_disconnected", lambda: None)
     monkeypatch.setattr(events, "_request_agent_id", lambda: "agent-authenticated")
     from collector.migrations import ensure_migrated
+
     ensure_migrated()
     _db_run(
         """INSERT INTO agent_data_provenance
            (event_id,data_id,tenant_id,org_id,agent_id,session_id,parent_data_ids,
             classification,source,transformation,content_sha256,occurred_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-        ("event-source-0001","data-source-001","tenant-trusted","org-trusted",
-         "agent-authenticated","session-source","[]","INTERNAL","tool:source",
-         "observed",None,1700000001.0),
+        (
+            "event-source-0001",
+            "data-source-001",
+            "tenant-trusted",
+            "org-trusted",
+            "agent-authenticated",
+            "session-source",
+            "[]",
+            "INTERNAL",
+            "tool:source",
+            "observed",
+            None,
+            1700000001.0,
+        ),
     )
     payload = {
         "event_id": "event-provenance-0001",
@@ -168,25 +180,42 @@ def test_canonical_event_rejects_invalid_provenance_classification(app, monkeypa
     assert response.get_json()["error"] == "Invalid AgentEvent"
 
 
-
 def test_delegated_event_persists_cross_agent_lineage(app, monkeypatch):
     from collector.api import events
     from collector.api.helpers import _db_run
 
     monkeypatch.setattr(events, "_reject_if_agent_disconnected", lambda: None)
     monkeypatch.setattr(events, "_request_agent_id", lambda: "child-agent")
-    monkeypatch.setattr(events.DelegationRegistry, "authorize", lambda self, *a, **k: True)
-    monkeypatch.setattr(events.DelegationRegistry, "ancestor_agent_ids", lambda self, *a, **k: {"parent-agent"})
+    monkeypatch.setattr(
+        events.DelegationRegistry, "authorize", lambda self, *a, **k: True
+    )
+    monkeypatch.setattr(
+        events.DelegationRegistry,
+        "ancestor_agent_ids",
+        lambda self, *a, **k: {"parent-agent"},
+    )
     from collector.migrations import ensure_migrated
+
     ensure_migrated()
     _db_run(
         """INSERT INTO agent_data_provenance
            (event_id,data_id,tenant_id,org_id,agent_id,session_id,parent_data_ids,
             classification,source,transformation,content_sha256,occurred_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-        ("parent-source-event","source-record-1","tenant-trusted","org-trusted",
-         "parent-agent","parent-session","[]","CONFIDENTIAL","tool:parent",
-         "observed",None,1700000003.0),
+        (
+            "parent-source-event",
+            "source-record-1",
+            "tenant-trusted",
+            "org-trusted",
+            "parent-agent",
+            "parent-session",
+            "[]",
+            "CONFIDENTIAL",
+            "tool:parent",
+            "observed",
+            None,
+            1700000003.0,
+        ),
     )
     payload = {
         "event_id": "event-lineage-child-0001",
@@ -224,8 +253,14 @@ def test_delegated_event_persists_cross_agent_lineage(app, monkeypatch):
         fetch="one",
     )
     assert row[:8] == (
-        "tenant-trusted", "org-trusted", "trace-lineage", "parent-agent",
-        "child-agent", "delegation-123", "tool.result", "crm.lookup",
+        "tenant-trusted",
+        "org-trusted",
+        "trace-lineage",
+        "parent-agent",
+        "child-agent",
+        "delegation-123",
+        "tool.result",
+        "crm.lookup",
     )
     assert row[8] == '["customer-record-1"]'
 
@@ -235,7 +270,9 @@ def test_delegated_event_is_rejected_without_valid_ancestor_grant(app, monkeypat
 
     monkeypatch.setattr(events, "_reject_if_agent_disconnected", lambda: None)
     monkeypatch.setattr(events, "_request_agent_id", lambda: "child-agent")
-    monkeypatch.setattr(events.DelegationRegistry, "authorize", lambda self, *a, **k: False)
+    monkeypatch.setattr(
+        events.DelegationRegistry, "authorize", lambda self, *a, **k: False
+    )
     payload = {
         "event_id": "event-lineage-denied-0001",
         "kind": "tool.pre",

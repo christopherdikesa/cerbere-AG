@@ -629,7 +629,9 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
             else list(self.PROVIDERS)
         )
         self._redis = _shared_redis()
-        self.routing_mode = os.getenv("AGENTGUARD_JUDGE_ROUTING", "adaptive").strip().lower()
+        self.routing_mode = (
+            os.getenv("AGENTGUARD_JUDGE_ROUTING", "adaptive").strip().lower()
+        )
         if self.routing_mode not in {"adaptive", "static"}:
             raise ValueError("AGENTGUARD_JUDGE_ROUTING must be adaptive or static")
         self._provider_stats: dict[str, dict[str, float]] = {}
@@ -646,6 +648,7 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
         stats = self._load_provider_stats()
         if not stats:
             return list(self.providers)
+
         def score(provider):
             metric = stats.get(provider["name"])
             if not metric:
@@ -655,11 +658,16 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
             failure_rate = failures / attempts
             latency = metric.get("latency_ms", 800.0)
             return latency + (1500.0 * failure_rate)
+
         return sorted(self.providers, key=score)
 
-    def _record_provider_result(self, name: str, latency_ms: float, success: bool) -> None:
+    def _record_provider_result(
+        self, name: str, latency_ms: float, success: bool
+    ) -> None:
         stats = self._load_provider_stats()
-        metric = stats.setdefault(name, {"attempts": 0.0, "failures": 0.0, "latency_ms": max(latency_ms, 1.0)})
+        metric = stats.setdefault(
+            name, {"attempts": 0.0, "failures": 0.0, "latency_ms": max(latency_ms, 1.0)}
+        )
         metric["attempts"] = metric.get("attempts", 0.0) + 1.0
         if not success:
             metric["failures"] = metric.get("failures", 0.0) + 1.0
@@ -804,7 +812,9 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
                         model=model,
                     )
 
-                self._record_provider_result(provider["name"], (time.time() - provider_started) * 1000, True)
+                self._record_provider_result(
+                    provider["name"], (time.time() - provider_started) * 1000, True
+                )
                 if judged.verdict in {JudgeVerdict.AMBIGUOUS, JudgeVerdict.UNCERTAIN}:
                     last_ambiguous = judged
                     continue
@@ -812,7 +822,9 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
                 return judged
 
             except Exception as e:
-                self._record_provider_result(provider["name"], (time.time() - provider_started) * 1000, False)
+                self._record_provider_result(
+                    provider["name"], (time.time() - provider_started) * 1000, False
+                )
                 logger.warning(
                     "llm_provider_failed provider=%s error=%s",
                     provider["name"],

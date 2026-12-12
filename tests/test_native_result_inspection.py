@@ -14,7 +14,9 @@ def test_claude_post_tool_use_withholds_prompt_injection():
         authorize=lambda event: None,
     )
     assert not allowed
-    assert response["hookSpecificOutput"]["updatedToolOutput"].startswith("[WITHHELD_BY_CERBERE")
+    assert response["hookSpecificOutput"]["updatedToolOutput"].startswith(
+        "[WITHHELD_BY_CERBERE"
+    )
 
 
 def test_codex_post_tool_use_blocks_prompt_injection_result():

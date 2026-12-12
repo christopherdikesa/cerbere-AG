@@ -5,8 +5,20 @@ def test_adaptive_router_prefers_lower_latency_and_health():
     judge = LLMCascadeJudge()
     judge._redis = None
     judge.providers = [
-        {"name": "slow", "env_key": "SLOW", "base_url": "", "model": "", "extra_headers": {}},
-        {"name": "fast", "env_key": "FAST", "base_url": "", "model": "", "extra_headers": {}},
+        {
+            "name": "slow",
+            "env_key": "SLOW",
+            "base_url": "",
+            "model": "",
+            "extra_headers": {},
+        },
+        {
+            "name": "fast",
+            "env_key": "FAST",
+            "base_url": "",
+            "model": "",
+            "extra_headers": {},
+        },
     ]
     judge._provider_stats = {
         "slow": {"attempts": 10.0, "failures": 5.0, "latency_ms": 900.0},
@@ -19,8 +31,20 @@ def test_adaptive_router_preserves_configured_order_without_metrics():
     judge = LLMCascadeJudge()
     judge._redis = None
     judge.providers = [
-        {"name": "first", "env_key": "A", "base_url": "", "model": "", "extra_headers": {}},
-        {"name": "second", "env_key": "B", "base_url": "", "model": "", "extra_headers": {}},
+        {
+            "name": "first",
+            "env_key": "A",
+            "base_url": "",
+            "model": "",
+            "extra_headers": {},
+        },
+        {
+            "name": "second",
+            "env_key": "B",
+            "base_url": "",
+            "model": "",
+            "extra_headers": {},
+        },
     ]
     judge._provider_stats = {}
     assert [p["name"] for p in judge._ordered_providers()] == ["first", "second"]

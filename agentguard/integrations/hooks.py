@@ -162,7 +162,12 @@ def normalize_hook_event(
             session_id=payload.get("conversation_id"),
         )
 
-    if event in {"postToolUse", "postToolUseFailure", "afterShellExecution", "afterMCPExecution"}:
+    if event in {
+        "postToolUse",
+        "postToolUseFailure",
+        "afterShellExecution",
+        "afterMCPExecution",
+    }:
         name = str(payload.get("tool_name") or "").strip()
         if event == "afterShellExecution":
             name = "Shell"
@@ -174,7 +179,10 @@ def normalize_hook_event(
         elif event == "afterMCPExecution":
             result = payload.get("result_json", payload.get("result"))
         failed = event == "postToolUseFailure"
-        metadata = {"host_event_name": event, "status": "failed" if failed else "completed"}
+        metadata = {
+            "host_event_name": event,
+            "status": "failed" if failed else "completed",
+        }
         for key in ("tool_use_id", "mcp_server_name", "mcp_server_url", "duration"):
             if payload.get(key) is not None:
                 metadata[key] = str(payload[key])[:256]
@@ -190,15 +198,27 @@ def normalize_hook_event(
 
     if event == "subagentStart":
         return NormalizedHookEvent(
-            "agent.lifecycle", {}, event, payload.get("conversation_id"),
+            "agent.lifecycle",
+            {},
+            event,
+            payload.get("conversation_id"),
             event_kind="agent.delegate",
-            metadata={"host_event_name": event, "subagent_id": str(payload.get("agent_id") or "")[:128]},
+            metadata={
+                "host_event_name": event,
+                "subagent_id": str(payload.get("agent_id") or "")[:128],
+            },
         )
     if event == "subagentStop":
         return NormalizedHookEvent(
-            "agent.lifecycle", {}, event, payload.get("conversation_id"),
+            "agent.lifecycle",
+            {},
+            event,
+            payload.get("conversation_id"),
             event_kind="agent.end",
-            metadata={"host_event_name": event, "subagent_id": str(payload.get("agent_id") or "")[:128]},
+            metadata={
+                "host_event_name": event,
+                "subagent_id": str(payload.get("agent_id") or "")[:128],
+            },
         )
 
     raise ValueError(f"Unsupported Cursor event: {event or '<missing>'}")
@@ -324,10 +344,11 @@ def run_hook(
 
         (authorize or _authorize)(event)
 
-        cursor_result_replaceable = bool(
-            event.metadata
-            and event.metadata.get("mcp_server_name")
-        ) or event.tool_name.strip().lower() == "mcp" or event.tool_name.startswith(("mcp:", "mcp__"))
+        cursor_result_replaceable = (
+            bool(event.metadata and event.metadata.get("mcp_server_name"))
+            or event.tool_name.strip().lower() == "mcp"
+            or event.tool_name.startswith(("mcp:", "mcp__"))
+        )
         if (
             agent == "cursor"
             and event.event_name == "postToolUse"
@@ -335,7 +356,9 @@ def run_hook(
             and cursor_result_replaceable
         ):
             if not inspected_result.safe:
-                return {"updated_mcp_tool_output": "[WITHHELD_BY_CERBERE: unsafe tool result]"}, False
+                return {
+                    "updated_mcp_tool_output": "[WITHHELD_BY_CERBERE: unsafe tool result]"
+                }, False
             if any(f.category == "secret_exposure" for f in inspected_result.findings):
                 try:
                     sanitized = json.loads(inspected_result.redacted_text)
