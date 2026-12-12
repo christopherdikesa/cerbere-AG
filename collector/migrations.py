@@ -154,11 +154,77 @@ class Migration:
     apply: Callable[[Ctx], None]
 
 
+def _m0005_multi_agent_authority(ctx: Ctx) -> None:
+    """Persistent delegations, value-free lineage and user-scoped RBAC."""
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_delegations (
+        delegation_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
+        parent_agent_id TEXT NOT NULL, child_agent_id TEXT NOT NULL,
+        scopes TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL, parent_delegation_id TEXT NULL,
+        revoked_at DOUBLE PRECISION NULL)""")
+    ctx.create_index(
+        "idx_agent_delegations_tenant", "agent_delegations", "tenant_id, created_at"
+    )
+    ctx.create_index(
+        "idx_agent_delegations_parent", "agent_delegations", "parent_delegation_id"
+    )
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_lineage_events (
+        event_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, org_id TEXT NOT NULL,
+        trace_id TEXT NULL, parent_agent_id TEXT NULL, agent_id TEXT NOT NULL,
+        delegation_id TEXT NULL, event_kind TEXT NOT NULL, tool_name TEXT NULL,
+        data_ids TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL)""")
+    ctx.create_index(
+        "idx_agent_lineage_tenant_time", "agent_lineage_events", "tenant_id, created_at"
+    )
+    ctx.create_index("idx_agent_lineage_trace", "agent_lineage_events", "trace_id")
+    ctx.execute("""CREATE TABLE IF NOT EXISTS user_permission_overrides (
+        tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        permission TEXT NOT NULL, effect TEXT NOT NULL CHECK(effect IN ('allow','deny')),
+        updated_by TEXT NOT NULL, updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY(tenant_id, org_id, user_id, permission))""")
+
+
+def _m0006_data_provenance_index(ctx: Ctx) -> None:
+    """Ensure canonical value-free data provenance exists on every backend."""
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_data_provenance (
+        event_id TEXT NOT NULL, data_id TEXT NOT NULL, tenant_id TEXT NOT NULL,
+        org_id TEXT NOT NULL, agent_id TEXT NOT NULL, session_id TEXT NOT NULL,
+        parent_data_ids TEXT NOT NULL, classification TEXT NOT NULL,
+        source TEXT NOT NULL, transformation TEXT NOT NULL,
+        content_sha256 TEXT NULL, occurred_at DOUBLE PRECISION NOT NULL,
+        received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(event_id, data_id))""")
+    ctx.create_index(
+        "idx_agent_data_provenance_tenant",
+        "agent_data_provenance",
+        "tenant_id, org_id, occurred_at",
+    )
+    ctx.create_index(
+        "idx_agent_data_provenance_data", "agent_data_provenance", "data_id"
+    )
+
+
+def _m0007_delegated_agent_requirements(ctx: Ctx) -> None:
+    """Bind delegated-only status to the child agent identity, not local env vars."""
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_delegation_requirements (
+        tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, agent_id TEXT NOT NULL,
+        required BOOLEAN NOT NULL DEFAULT TRUE, updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY(tenant_id, agent_id))""")
+    ctx.create_index(
+        "idx_agent_delegation_requirements_org",
+        "agent_delegation_requirements",
+        "tenant_id, org_id",
+    )
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "baseline", _m0001_baseline),
     Migration(2, "users_password_hash", _m0002_users_password_hash),
     Migration(3, "users_oidc_identity", _m0003_users_oidc_identity),
     Migration(4, "llm_judge_configs", _m0004_llm_judge_configs),
+    Migration(5, "multi_agent_authority", _m0005_multi_agent_authority),
+    Migration(6, "data_provenance_index", _m0006_data_provenance_index),
+    Migration(7, "delegated_agent_requirements", _m0007_delegated_agent_requirements),
 ]
 
 _CREATE_TABLE = (
