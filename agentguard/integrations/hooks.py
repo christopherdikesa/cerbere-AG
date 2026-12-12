@@ -122,6 +122,7 @@ def normalize_hook_event(
             session_id=payload.get("session_id"),
             event_kind=event_kind,
             metadata=metadata,
+            result=payload.get("tool_response") if event == "PostToolUse" else None,
         )
 
     if agent != "cursor":
