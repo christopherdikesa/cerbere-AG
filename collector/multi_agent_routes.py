@@ -115,7 +115,7 @@ def list_lineage():
 def access_matrix():
     identity=_identity()
     if identity is None: return jsonify({"error":"human identity required"}),403
-    from agentguard.authz import Action
+    from collector.authz import Action
     return jsonify({"permissions":[x.value for x in Action],"roles":["admin","developer","auditor","viewer","agent"]})
 
 @security_bp.get("/access/users/<user_id>")
