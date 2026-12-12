@@ -171,6 +171,10 @@ def ingest_lineage():
     delegation_id=str(data.get("delegation_id") or "") or None
     if parent and (not delegation_id or not registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=agent_id,scope=("tools." + str(data.get("tool_name") or "").strip().lower()) if data.get("tool_name") else "events.lifecycle")):
         return jsonify({"error":"active lineage delegation required"}),403
+    if not parent and delegation_id:
+        return jsonify({"error":"delegation ID requires parent identity"}),400
+    if not parent and registry.is_required(identity.tenant_id,agent_id):
+        return jsonify({"error":"delegated-only agent must include its parent grant"}),403
     data_ids=data.get("data_ids",[])
     if not isinstance(data_ids,list) or len(data_ids)>128 or not all(isinstance(x,str) and len(x)<=128 for x in data_ids):
         return jsonify({"error":"data_ids must be up to 128 opaque identifiers"}),400
