@@ -168,10 +168,15 @@ def list_lineage():
     ensure_migrated(); conn=get_conn()
     try:
         rows=_sql(conn,"SELECT event_id,trace_id,parent_agent_id,agent_id,delegation_id,event_kind,tool_name,data_ids,created_at FROM agent_lineage_events WHERE tenant_id=? AND org_id=? ORDER BY created_at DESC LIMIT 250",(identity.tenant_id,identity.org_id)).fetchall()
+        provenance_rows=_sql(conn,"SELECT event_id,data_id,parent_data_ids,classification,source,transformation FROM agent_data_provenance WHERE tenant_id=? AND org_id=? ORDER BY occurred_at DESC LIMIT 2000",(identity.tenant_id,identity.org_id)).fetchall()
     finally: conn.close()
+    provenance_by_event={}
+    for p in provenance_rows:
+        parents=json.loads(p[2] or "[]") if isinstance(p[2],str) else (p[2] or [])
+        provenance_by_event.setdefault(p[0],[]).append({"data_id":p[1],"parent_data_ids":parents,"classification":p[3],"source":p[4],"transformation":p[5]})
     events=[]
     for r in rows:
-        events.append({"event_id":r[0],"trace_id":r[1],"parent_agent_id":r[2],"agent_id":r[3],"delegation_id":r[4],"event_kind":r[5],"tool_name":r[6],"data_ids":json.loads(r[7] or "[]") if isinstance(r[7],str) else (r[7] or []),"created_at":r[8]})
+        events.append({"event_id":r[0],"trace_id":r[1],"parent_agent_id":r[2],"agent_id":r[3],"delegation_id":r[4],"event_kind":r[5],"tool_name":r[6],"data_ids":json.loads(r[7] or "[]") if isinstance(r[7],str) else (r[7] or []),"provenance":provenance_by_event.get(r[0],[]),"created_at":r[8]})
     return jsonify({"events":events})
 
 @security_bp.get("/access")
