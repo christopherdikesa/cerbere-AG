@@ -226,7 +226,6 @@ MIGRATIONS: list[Migration] = [
     Migration(5, "multi_agent_authority", _m0005_multi_agent_authority),
     Migration(6, "data_provenance_index", _m0006_data_provenance_index),
     Migration(7, "delegated_agent_requirements", _m0007_delegated_agent_requirements),
-    Migration(6, "data_provenance_index", _m0006_data_provenance_index),
 ]
 
 _CREATE_TABLE = (
