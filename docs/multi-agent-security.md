@@ -61,3 +61,13 @@ Set AGENTGUARD_JUDGE_ROUTING=static to preserve the configured provider order.
 The default is adaptive. Provider model pinning and secret scrubbing remain in
 place. This router optimizes provider selection; it does not treat a model
 verdict as an authorization authority.
+
+## Native post-result coverage
+
+Claude Code PostToolUse results are inspected and can be withheld or returned
+with supported secret patterns redacted. Codex PostToolUse results are
+inspected; unsafe or secret-bearing results are replaced with a blocking
+feedback response. Cursor result replacement is limited to MCP results that
+the adapter can identify as MCP-capable. Other Cursor post-result events are
+observed, but the current host protocol does not provide a general result
+replacement contract for every tool type.
