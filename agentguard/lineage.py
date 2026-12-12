@@ -5,6 +5,7 @@ set AGENTGUARD_LINEAGE_HMAC_KEY to prevent offline guessing of low-entropy
 values. Raw values are never returned in provenance records.
 """
 from __future__ import annotations
+
 import hashlib
 import hmac
 import os
