@@ -323,7 +323,16 @@ def run_hook(
 
         (authorize or _authorize)(event)
 
-        if agent == "cursor" and event.event_name == "postToolUse" and inspected_result:
+        cursor_result_replaceable = bool(
+            event.metadata
+            and event.metadata.get("mcp_server_name")
+        ) or event.tool_name.strip().lower() == "mcp" or event.tool_name.startswith(("mcp:", "mcp__"))
+        if (
+            agent == "cursor"
+            and event.event_name == "postToolUse"
+            and inspected_result
+            and cursor_result_replaceable
+        ):
             if not inspected_result.safe:
                 return {"updated_mcp_tool_output": "[WITHHELD_BY_CERBERE: unsafe tool result]"}, False
             if any(f.category == "secret_exposure" for f in inspected_result.findings):
