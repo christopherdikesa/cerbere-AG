@@ -107,6 +107,6 @@ class DelegationRegistry:
     def list(self, tenant_id, limit=200):
         ensure_migrated(); conn=get_conn()
         try:
-            rows=self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",(tenant_id,max(1,min(int(limit),500))).fetchall()
+            rows=self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",(tenant_id,max(1,min(int(limit),500)))).fetchall()
             return [self._decode(r) for r in rows]
         finally: conn.close()
