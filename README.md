@@ -453,8 +453,8 @@ Without Docker: `pip install -r requirements.txt && gunicorn wsgi:app --bind 0.0
 | Status | Item |
 |---|---|
 | ✅ Shipped | Three-layer detection · taint tracking · runtime risk and trajectory analysis · human approval queue · signed decisions · multi-tenant collector · MCP server and gateway · Claude Code, Cursor and Codex native hook adapters (experimental; event coverage documented) · company SSO (OIDC) · public benchmark · CLI enforcement (Linux Bubblewrap, macOS sandbox-exec, Windows Docker Desktop Linux container) |
-| 🔨 In progress | Scoped subagent authority propagation · deeper result-side inspection across native integrations · richer "Why was this blocked?" investigation view · MkDocs documentation site and Pages deployment · opt-in OpenTelemetry OTLP export |
-| 🔭 Later | Adaptive judge routing across models · durable scoped agent-to-agent delegation · hierarchical revocation · cross-agent data lineage · finer-grained human RBAC |
+| 🔨 In progress | Durable scoped delegation and ancestor-chain checks · hierarchical revocation · Cursor post-tool result inspection · value-free cross-agent lineage ingestion · per-user RBAC overrides and Authority dashboard · adaptive judge provider routing · richer "Why was this blocked?" investigation view · MkDocs documentation site · opt-in OpenTelemetry OTLP export |
+| 🔭 Later | Broader native result-side inspection coverage · end-to-end semantic data lineage with stable provenance IDs · delegated grant self-service and approval workflow · advanced RBAC policy conditions |
 
 Roadmap items are subject to change.
 
