@@ -133,6 +133,39 @@ def authorize_native_event(
             metadata=event.metadata or {},
         )
         guard.flush()
+        # Persist a value-free parent -> child -> tool/data edge. The collector
+        # verifies the API-key identity and, for children, the live delegation.
+        try:
+            import requests
+
+            parent_id = os.getenv("AGENTGUARD_PARENT_AGENT_ID", "").strip() or None
+            delegation_id = os.getenv("AGENTGUARD_DELEGATION_ID", "").strip() or None
+            metadata = event.metadata or {}
+            data_ids = metadata.get("data_ids", [])
+            if not isinstance(data_ids, list):
+                data_ids = []
+            lineage = {
+                "agent_id": guard_kwargs["agent_id"],
+                "parent_agent_id": parent_id,
+                "delegation_id": delegation_id,
+                "event_kind": str(event.event_kind),
+                "tool_name": str(getattr(event, "tool_name", "") or "")[:256],
+                "trace_id": str(metadata.get("trace_id") or "")[:128],
+                "data_ids": [str(x)[:128] for x in data_ids[:128] if isinstance(x, str)],
+            }
+            response = requests.post(
+                collector_url.rstrip("/") + "/api/security/lineage",
+                headers={"X-API-Key": api_key},
+                json=lineage,
+                timeout=float(os.getenv("AGENTGUARD_LINEAGE_TIMEOUT", "2.0")),
+            )
+            response.raise_for_status()
+        except Exception:
+            logger.warning(
+                "Native lineage event could not be persisted",
+                exc_info=True,
+                extra={"integration_id": integration_id},
+            )
     except Exception:
         logger.warning(
             "Native hook telemetry delivery failed",
