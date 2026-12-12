@@ -86,6 +86,8 @@ def receive_agent_event():
             return jsonify({"error": "Delegation is absent, expired, revoked or out of scope"}), 403
     elif delegation_id:
         return jsonify({"error": "A delegation ID requires a parent agent identity"}), 400
+    elif DelegationRegistry().is_required(event.tenant_id, event.agent_id):
+        return jsonify({"error": "This agent identity is delegated-only and must present its active parent grant"}), 403
 
     event_data = event.model_dump(mode="json")
     session_id = event.session_id or event.event_id
