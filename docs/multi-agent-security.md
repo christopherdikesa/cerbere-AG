@@ -1,0 +1,49 @@
+# Multi-agent authority, lineage and access control
+
+## Delegation model
+
+Delegation is tenant-scoped and stored in the collector database. Every worker reads the same records. A grant binds a parent agent, child agent, scope set, expiry and optional parent delegation.
+
+A child grant is accepted only when:
+- the parent grant is active and belongs to the same tenant;
+- the parent grant's child is the agent requesting to delegate;
+- every child scope is contained by the parent scope set;
+- the child expiry does not exceed the parent expiry;
+- the grant does not delegate to itself.
+
+Use tools.* for all tool scopes or narrow grants such as tools.read, tools.write, tools.shell, or tools.mcp:server:tool. Scope matching is case-sensitive except that native adapters normalize tool names to lowercase. Avoid broad grants unless the child actually needs them.
+
+## Runtime enforcement
+
+Configure a delegated child with:
+- AGENTGUARD_API_KEY: that child's own registered agent API key;
+- AGENTGUARD_AGENT_ID: the matching registered child agent ID;
+- AGENTGUARD_PARENT_AGENT_ID: the immediate parent agent ID;
+- AGENTGUARD_DELEGATION_ID: the grant ID created by the control plane;
+- AGENTGUARD_COLLECTOR_URL: collector base URL.
+
+Before a native pre-tool action is evaluated, the decision bridge asks the collector to verify the exact tenant, authenticated child identity, parent, grant, expiry, ancestor chain and tools.<normalized-tool-name> scope. An unavailable authorization endpoint fails closed for delegated agents. Root agents without a parent delegation continue to use their own agent policy.
+
+A child cannot create a descendant grant through the human control-plane API. An authorized human administrator/developer creates it and supplies the parent delegation ID. The registry enforces scope and expiry attenuation.
+
+## Revocation
+
+Revoking a grant marks the grant and all currently known descendants revoked in one database transaction. Runtime authorization also checks every ancestor on every request. Therefore, even if a descendant record is stale or a worker has cached an earlier grant, a revoked ancestor makes the whole chain invalid.
+
+## Lineage
+
+Native post-tool and lifecycle events send value-free lineage metadata to POST /api/security/lineage. The collector derives tenant, organization and agent identity from the authenticated API key; payload identity fields cannot override it. Parent-linked events require the live delegation and matching tool scope.
+
+Only opaque data_ids are stored. Do not put prompts, tool arguments, file contents, secrets, or result payloads in lineage metadata. A trace ID, parent, child, event kind, tool name, delegation ID and opaque data IDs are enough to reconstruct the relationship without duplicating sensitive content.
+
+The dashboard's Authority view lists active grants, cascade revocation, lineage events and RBAC overrides. The lineage view is event-based; it does not claim semantic data-flow reconstruction when upstream adapters do not supply stable data IDs.
+
+## Human RBAC overrides
+
+Tenant admins can set explicit per-user allow or deny overrides for the collector's permission catalog. An explicit deny wins over the role matrix; an explicit allow grants only that named permission. Overrides are scoped to the user's tenant and organization and are written to the identity audit log. If the override store is unavailable, permission checks return 503 rather than silently bypassing the lookup.
+
+## Cursor result inspection
+
+Cursor's postToolUse hook is the enforcement-capable post-result boundary: Cerbere inspects tool_output, withholds high-confidence prompt-injection results and redacts supported secret patterns before the result is passed back. afterMCPExecution is captured for telemetry only because Cursor does not currently honor a replacement response from that hook. Cursor's postToolUse payload may omit MCP server identity; in that case the adapter records only the tool identity it actually received and must not infer a server.
+
+This is a deterministic inspection layer, not a claim that all possible prompt injections or secrets are detected. Host event coverage and result replacement behavior should be validated against the installed Cursor version.
