@@ -104,9 +104,33 @@ class DelegationRegistry:
             conn.rollback(); raise
         finally: conn.close()
 
-    def list(self, tenant_id, limit=200):
-        ensure_migrated(); conn=get_conn()
+    def list(self, tenant_id, limit=200, org_id=None):
+        ensure_migrated()
+        conn = get_conn()
         try:
-            rows=self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",(tenant_id,max(1,min(int(limit),500)))).fetchall()
-            return [self._decode(r) for r in rows]
-        finally: conn.close()
+            if org_id:
+                rows = self._execute(
+                    conn,
+                    """SELECT d.delegation_id, d.tenant_id, d.parent_agent_id,
+                              d.child_agent_id, d.scopes, d.expires_at, d.created_at,
+                              d.parent_delegation_id, d.revoked_at
+                       FROM agent_delegations d
+                       JOIN agents a ON a.agent_id = d.parent_agent_id
+                       WHERE d.tenant_id = ? AND a.org_id = ?
+                       ORDER BY d.created_at DESC LIMIT ?""",
+                    (tenant_id, org_id, max(1, min(int(limit), 500))),
+                ).fetchall()
+            else:
+                rows = self._execute(
+                    conn,
+                    """SELECT delegation_id, tenant_id, parent_agent_id,
+                              child_agent_id, scopes, expires_at, created_at,
+                              parent_delegation_id, revoked_at
+                       FROM agent_delegations
+                       WHERE tenant_id = ?
+                       ORDER BY created_at DESC LIMIT ?""",
+                    (tenant_id, max(1, min(int(limit), 500))),
+                ).fetchall()
+            return [self._decode(row) for row in rows]
+        finally:
+            conn.close()
