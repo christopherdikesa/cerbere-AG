@@ -76,3 +76,17 @@ def test_revocation_is_tenant_scoped(registry):
         item.delegation_id, tenant_id="tenant-a", parent_agent_id="root",
         child_agent_id="worker", scope="tools.read",
     )
+
+
+
+def test_delegated_only_binding_survives_revocation_until_human_promotion(registry):
+    item = registry.grant(
+        tenant_id="tenant-a", org_id="org-a",
+        parent_agent_id="root", child_agent_id="worker",
+        scopes={"tools.read"}, ttl_seconds=3600,
+    )
+    assert DelegationRegistry().is_required("tenant-a", "worker")
+    registry.revoke(item.delegation_id, tenant_id="tenant-a")
+    assert DelegationRegistry().is_required("tenant-a", "worker")
+    assert registry.clear_requirement("tenant-a", "org-a", "worker")
+    assert not DelegationRegistry().is_required("tenant-a", "worker")
