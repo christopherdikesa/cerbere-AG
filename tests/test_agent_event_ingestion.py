@@ -165,6 +165,18 @@ def test_delegated_event_persists_cross_agent_lineage(app, monkeypatch):
     monkeypatch.setattr(events, "_reject_if_agent_disconnected", lambda: None)
     monkeypatch.setattr(events, "_request_agent_id", lambda: "child-agent")
     monkeypatch.setattr(events.DelegationRegistry, "authorize", lambda self, *a, **k: True)
+    monkeypatch.setattr(events.DelegationRegistry, "ancestor_agent_ids", lambda self, *a, **k: {"parent-agent"})
+    from collector.migrations import ensure_migrated
+    ensure_migrated()
+    _db_run(
+        """INSERT INTO agent_data_provenance
+           (event_id,data_id,tenant_id,org_id,agent_id,session_id,parent_data_ids,
+            classification,source,transformation,content_sha256,occurred_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ("parent-source-event","source-record-1","tenant-trusted","org-trusted",
+         "parent-agent","parent-session","[]","CONFIDENTIAL","tool:parent",
+         "observed",None,1700000003.0),
+    )
     payload = {
         "event_id": "event-lineage-child-0001",
         "kind": "tool.result",
