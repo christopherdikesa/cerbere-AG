@@ -35,20 +35,20 @@ def test_cursor_post_tool_use_withholds_injected_result():
 
 
 def test_cursor_post_tool_use_redacts_secret_result():
+    fake_token = "ghp_" + "abcdefghijklmnopqrstuvwxyz" + "1234567890"
     response, allowed = run_hook(
         {
             "hook_event_name": "postToolUse",
             "tool_name": "MCP",
             "tool_input": {},
-            "tool_output": "token ghp_abcdefghijklmnopqrstuvwxyz1234567890",
+            "tool_output": f"token {fake_token}",
         },
         "cursor",
         authorize=lambda event: None,
     )
     assert allowed
     assert (
-        "ghp_abcdefghijklmnopqrstuvwxyz1234567890"
-        not in response["updated_mcp_tool_output"]
+        fake_token not in response["updated_mcp_tool_output"]
     )
 
 
