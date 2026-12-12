@@ -34,7 +34,7 @@ Revoking a grant marks the grant and all currently known descendants revoked in 
 
 Native post-tool and lifecycle events send value-free lineage metadata to POST /api/security/lineage. The collector derives tenant, organization and agent identity from the authenticated API key; payload identity fields cannot override it. Parent-linked events require the live delegation and matching tool scope.
 
-Only opaque data_ids are stored. Do not put prompts, tool arguments, file contents, secrets, or result payloads in lineage metadata. A trace ID, parent, child, event kind, tool name, delegation ID and opaque data IDs are enough to reconstruct the relationship without duplicating sensitive content.
+The SDK automatically derives opaque data IDs from long string leaves in masked tool inputs and outputs, then links result records to input IDs with parent_data_ids. Raw values are never written to provenance records. Short values are skipped. By default IDs use SHA-256; set AGENTGUARD_LINEAGE_HMAC_KEY to a shared secret across participating agents to make identifiers resistant to offline guessing. Do not put prompts, tool arguments, file contents, secrets, or result payloads directly in custom lineage metadata. A trace ID, parent, child, event kind, tool name, delegation ID and opaque data IDs are enough to reconstruct the relationship without duplicating sensitive content.
 
 The dashboard's Authority view lists active grants, cascade revocation, lineage events and RBAC overrides. The lineage view is event-based; it does not claim semantic data-flow reconstruction when upstream adapters do not supply stable data IDs.
 
