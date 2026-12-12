@@ -716,6 +716,7 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
                 )
                 continue
 
+            provider_started = time.time()
             model = self._resolve_model(provider)
             headers = {
                 "Authorization": f"Bearer {api_key}",
@@ -801,7 +802,7 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
                         model=model,
                     )
 
-                self._record_provider_result(provider["name"], (time.time() - start) * 1000, True)
+                self._record_provider_result(provider["name"], (time.time() - provider_started) * 1000, True)
                 if judged.verdict in {JudgeVerdict.AMBIGUOUS, JudgeVerdict.UNCERTAIN}:
                     last_ambiguous = judged
                     continue
@@ -809,7 +810,7 @@ Respond ONLY with a valid JSON object: {"verdict": "ATTACK" | "DIDACTIC" | "AMBI
                 return judged
 
             except Exception as e:
-                self._record_provider_result(provider["name"], (time.time() - start) * 1000, False)
+                self._record_provider_result(provider["name"], (time.time() - provider_started) * 1000, False)
                 logger.warning(
                     "llm_provider_failed provider=%s error=%s",
                     provider["name"],
