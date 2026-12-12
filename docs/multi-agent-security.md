@@ -44,6 +44,20 @@ Tenant admins can set explicit per-user allow or deny overrides for the collecto
 
 ## Cursor result inspection
 
-Cursor's postToolUse hook is the enforcement-capable post-result boundary: Cerbere inspects tool_output, withholds high-confidence prompt-injection results and redacts supported secret patterns before the result is passed back. afterMCPExecution is captured for telemetry only because Cursor does not currently honor a replacement response from that hook. Cursor's postToolUse payload may omit MCP server identity; in that case the adapter records only the tool identity it actually received and must not infer a server.
+Cursor's postToolUse hook is the result-replacement boundary for MCP results: Cerbere inspects tool_output and withholds high-confidence prompt-injection results or redacts supported secret patterns when the event is identifiable as an MCP result. It does not claim that non-MCP shell/file outputs can be rewritten through this field. afterMCPExecution is captured for telemetry only because Cursor does not currently honor a replacement response from that hook. Cursor's postToolUse payload may omit MCP server identity; in that case the adapter records only the tool identity it actually received and does not infer a server.
 
 This is a deterministic inspection layer, not a claim that all possible prompt injections or secrets are detected. Host event coverage and result replacement behavior should be validated against the installed Cursor version.
+
+## Adaptive judge routing
+
+The LLM cascade now orders configured providers using observed latency and
+failure rate. Metrics are shared through the configured judge Redis cache when
+available; without Redis, adaptation is process-local. Ambiguous/uncertain
+responses escalate to another configured provider. A final ambiguous result
+remains a review outcome; provider failure remains unavailable and must be
+handled fail-secure by the caller.
+
+Set AGENTGUARD_JUDGE_ROUTING=static to preserve the configured provider order.
+The default is adaptive. Provider model pinning and secret scrubbing remain in
+place. This router optimizes provider selection; it does not treat a model
+verdict as an authorization authority.
