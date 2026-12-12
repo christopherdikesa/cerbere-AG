@@ -1425,13 +1425,7 @@ class AgentGuard:
 
     def _verify_delegated_tool_scope(self, tool_name: str) -> None:
         parent_agent_id = os.getenv("AGENTGUARD_PARENT_AGENT_ID", "").strip()
-        if not parent_agent_id:
-            return
         delegation_id = os.getenv("AGENTGUARD_DELEGATION_ID", "").strip()
-        if not delegation_id:
-            raise SecurityException(
-                "AgentGuard DENY: delegated agent is missing AGENTGUARD_DELEGATION_ID"
-            )
         try:
             response = requests.post(
                 f"{self.collector_url.rstrip('/')}/api/security/delegations/authorize",
@@ -1445,7 +1439,7 @@ class AgentGuard:
             )
             if response.status_code == 403:
                 raise SecurityException(
-                    "AgentGuard DENY: delegated tool scope is absent, expired or revoked"
+                    "AgentGuard DENY: independent-root mode is disabled or delegated scope is absent, expired or revoked"
                 )
             response.raise_for_status()
             if response.json().get("allowed") is not True:
@@ -1456,7 +1450,7 @@ class AgentGuard:
             raise
         except Exception as exc:
             raise SecurityException(
-                "AgentGuard DENY: delegated authority service unavailable"
+                "AgentGuard DENY: delegation authority service unavailable"
             ) from exc
 
     def _execute_guarded_tool(
