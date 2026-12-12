@@ -208,6 +208,16 @@ def _m0006_data_provenance_index(ctx: Ctx) -> None:
     ctx.create_index("idx_agent_data_provenance_data", "agent_data_provenance", "data_id")
 
 
+
+def _m0007_delegated_agent_requirements(ctx: Ctx) -> None:
+    """Bind delegated-only status to the child agent identity, not local env vars."""
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_delegation_requirements (
+        tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, agent_id TEXT NOT NULL,
+        required BOOLEAN NOT NULL DEFAULT TRUE, updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY(tenant_id, agent_id))""")
+    ctx.create_index("idx_agent_delegation_requirements_org", "agent_delegation_requirements", "tenant_id, org_id")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "baseline", _m0001_baseline),
     Migration(2, "users_password_hash", _m0002_users_password_hash),
@@ -215,6 +225,7 @@ MIGRATIONS: list[Migration] = [
     Migration(4, "llm_judge_configs", _m0004_llm_judge_configs),
     Migration(5, "multi_agent_authority", _m0005_multi_agent_authority),
     Migration(6, "data_provenance_index", _m0006_data_provenance_index),
+    Migration(7, "delegated_agent_requirements", _m0007_delegated_agent_requirements),
     Migration(6, "data_provenance_index", _m0006_data_provenance_index),
 ]
 
