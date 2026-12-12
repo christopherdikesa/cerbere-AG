@@ -359,6 +359,26 @@ def run_hook(
                 }
             }, True
 
+        if agent == "claude-code" and event_name == "PostToolUse" and inspected_result:
+            if not inspected_result.safe:
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "updatedToolOutput": "[WITHHELD_BY_CERBERE: unsafe tool result]",
+                    }
+                }, False
+            if any(f.category == "secret_exposure" for f in inspected_result.findings):
+                try:
+                    sanitized = json.loads(inspected_result.redacted_text)
+                except (TypeError, ValueError):
+                    sanitized = inspected_result.redacted_text
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "updatedToolOutput": sanitized,
+                    }
+                }, True
+
         if agent == "claude-code" and event_name == "PostToolUse":
             tool_response = payload.get("tool_response")
             if tool_response is not None and cloaker.enabled:
@@ -371,6 +391,8 @@ def run_hook(
                         }
                     }, True
 
+        if agent == "cursor" and event.event_kind == "tool.result":
+            return {}, True
         return _host_response(agent, True, ""), True
     except Exception as exc:
         reason = str(exc).strip() or "Cerbere could not authorize this action"
