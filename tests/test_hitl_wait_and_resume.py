@@ -32,9 +32,9 @@ def server(tmp_path, monkeypatch):
         ),
     )
 
+    import agentguard.sdk as sdk_module
     from collector.app import create_app
     from collector.db import init_db
-    import agentguard.sdk as sdk_module
 
     original_post = sdk_module.requests.post
 
