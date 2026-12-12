@@ -1,24 +1,25 @@
 """Persistent, tenant-scoped parent/child authority delegation."""
 from __future__ import annotations
+
 import json
 import time
 import uuid
 from dataclasses import dataclass
 
 
-def __get_conn():
+def _get_conn():
     from collector.db import get_conn
 
     return get_conn()
 
 
-def __is_postgres():
+def _is_postgres():
     from collector.db import is_postgres
 
     return is_postgres()
 
 
-def __ensure_migrated():
+def _ensure_migrated():
     from collector.migrations import ensure_migrated
 
     ensure_migrated()
@@ -42,7 +43,7 @@ class DelegationRegistry:
     @staticmethod
     def _execute(conn, sql, params=()):
         cur=conn.cursor()
-        cur.execute(sql.replace("?", "%s") if is_postgres() else sql, params)
+        cur.execute(sql.replace("?", "%s") if _is_postgres() else sql, params)
         return cur
 
     @staticmethod
@@ -97,7 +98,7 @@ class DelegationRegistry:
         return True
 
     def grant(self, *, tenant_id, parent_agent_id, child_agent_id, scopes, ttl_seconds, parent_delegation_id=None, delegation_id=None, org_id=None):
-        ensure_migrated()
+        _ensure_migrated()
         scopes={str(s).strip() for s in scopes if str(s).strip()}
         if not tenant_id or not parent_agent_id or not child_agent_id or parent_agent_id==child_agent_id:
             raise DelegationError("Verified, non-self tenant and agent identities are required")
@@ -105,7 +106,7 @@ class DelegationRegistry:
             raise DelegationError("Delegation requires 1–64 valid scopes")
         if ttl_seconds<1 or ttl_seconds>30*86400:
             raise DelegationError("TTL must be between 1 second and 30 days")
-        now=time.time(); expires=now+float(ttl_seconds); conn=get_conn()
+        now=time.time(); expires=now+float(ttl_seconds); conn=_get_conn()
         try:
             if parent_delegation_id:
                 p=self._decode(self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",(parent_delegation_id,)).fetchone())
@@ -143,7 +144,7 @@ class DelegationRegistry:
         finally: conn.close()
 
     def authorize(self, delegation_id, *, tenant_id, parent_agent_id, child_agent_id, scope, now=None, org_id=None):
-        ensure_migrated(); now=time.time() if now is None else now; conn=get_conn()
+        _ensure_migrated(); now=time.time() if now is None else now; conn=_get_conn()
         try:
             item=self._decode(self._execute(conn,"SELECT delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at FROM agent_delegations WHERE delegation_id=?",(delegation_id,)).fetchone())
             if not item or item.tenant_id!=tenant_id or item.parent_agent_id!=parent_agent_id or item.child_agent_id!=child_agent_id:
@@ -152,7 +153,7 @@ class DelegationRegistry:
         finally: conn.close()
 
     def revoke(self, delegation_id, *, tenant_id):
-        ensure_migrated(); conn=get_conn()
+        _ensure_migrated(); conn=_get_conn()
         try:
             rows=self._execute(conn,"SELECT delegation_id,parent_delegation_id FROM agent_delegations WHERE tenant_id=?",(tenant_id,)).fetchall()
             root=self._execute(conn,"SELECT delegation_id FROM agent_delegations WHERE delegation_id=? AND tenant_id=?",(delegation_id,tenant_id)).fetchone()
@@ -175,8 +176,8 @@ class DelegationRegistry:
 
     def ancestor_agent_ids(self, delegation_id, *, tenant_id, parent_agent_id, child_agent_id, scope, org_id=None):
         """Return verified ancestors for provenance joins; invalid chains return an empty set."""
-        ensure_migrated()
-        conn = get_conn()
+        _ensure_migrated()
+        conn = _get_conn()
         try:
             item = self._decode(self._execute(
                 conn,
@@ -212,8 +213,8 @@ class DelegationRegistry:
 
     def is_required(self, tenant_id: str, agent_id: str) -> bool:
         """Return whether this agent identity is bound to delegated-only execution."""
-        ensure_migrated()
-        conn = get_conn()
+        _ensure_migrated()
+        conn = _get_conn()
         try:
             row = self._execute(
                 conn,
@@ -226,8 +227,8 @@ class DelegationRegistry:
 
     def clear_requirement(self, tenant_id: str, org_id: str, agent_id: str) -> bool:
         """Explicit human promotion from delegated-only to independent root identity."""
-        ensure_migrated()
-        conn = get_conn()
+        _ensure_migrated()
+        conn = _get_conn()
         try:
             # Lock the agent row so a concurrent grant cannot race promotion.
             self._execute(
@@ -257,8 +258,8 @@ class DelegationRegistry:
             conn.close()
 
     def list(self, tenant_id, limit=200, org_id=None):
-        ensure_migrated()
-        conn = get_conn()
+        _ensure_migrated()
+        conn = _get_conn()
         try:
             if org_id:
                 rows = self._execute(
