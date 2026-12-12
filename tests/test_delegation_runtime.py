@@ -90,3 +90,18 @@ def test_root_sdk_also_checks_server_side_delegation_requirement(monkeypatch):
     AgentGuard._verify_delegated_tool_scope(DummyGuard(), "Read")
     assert captured["json"]["parent_agent_id"] == ""
     assert captured["json"]["delegation_id"] == ""
+
+
+
+def test_uncredentialed_local_sdk_mode_does_not_claim_delegated_authority(monkeypatch):
+    monkeypatch.delenv("AGENTGUARD_PARENT_AGENT_ID", raising=False)
+    monkeypatch.delenv("AGENTGUARD_DELEGATION_ID", raising=False)
+
+    class OfflineGuard(DummyGuard):
+        api_key = None
+
+    def unexpected_post(*args, **kwargs):
+        raise AssertionError("offline mode must not call the collector")
+
+    monkeypatch.setattr("agentguard.sdk.requests.post", unexpected_post)
+    AgentGuard._verify_delegated_tool_scope(OfflineGuard(), "Read")
