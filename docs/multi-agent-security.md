@@ -24,7 +24,7 @@ Configure a delegated child with:
 
 Before a native pre-tool action is evaluated, the decision bridge asks the collector to verify the exact tenant, authenticated child identity, parent, grant, expiry, ancestor chain and tools.<normalized-tool-name> scope. An unavailable authorization endpoint fails closed for delegated agents. Root agents without a parent delegation continue to use their own agent policy.
 
-A child cannot create a descendant grant through the human control-plane API. An authorized human administrator/developer creates it and supplies the parent delegation ID. The registry enforces scope and expiry attenuation.
+An authorized human administrator/developer can create a root grant. A delegated child agent can create a descendant grant through POST /api/security/delegations using its own API key, its own agent ID as parent_agent_id, and its parent_delegation_id. The registry enforces scope and expiry attenuation. A child can revoke only its own child-delegation subtree; a human with delegations:manage can revoke any grant in the tenant.
 
 ## Revocation
 
