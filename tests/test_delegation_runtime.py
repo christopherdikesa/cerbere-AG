@@ -14,7 +14,16 @@ class DummyGuard:
 def test_delegated_sdk_fails_closed_without_grant_id(monkeypatch):
     monkeypatch.setenv("AGENTGUARD_PARENT_AGENT_ID", "parent-agent")
     monkeypatch.delenv("AGENTGUARD_DELEGATION_ID", raising=False)
-    with pytest.raises(SecurityException, match="DELEGATION_ID"):
+
+    class Response:
+        status_code = 403
+        def raise_for_status(self):
+            raise AssertionError("403 is handled as a policy denial")
+        def json(self):
+            return {"allowed": False}
+
+    monkeypatch.setattr("agentguard.sdk.requests.post", lambda *a, **k: Response())
+    with pytest.raises(SecurityException, match="independent-root mode"):
         AgentGuard._verify_delegated_tool_scope(DummyGuard(), "Read")
 
 
@@ -57,3 +66,26 @@ def test_delegated_sdk_denies_revoked_scope(monkeypatch):
     monkeypatch.setattr("agentguard.sdk.requests.post", lambda *a, **k: Response())
     with pytest.raises(SecurityException, match="absent, expired or revoked"):
         AgentGuard._verify_delegated_tool_scope(DummyGuard(), "Shell")
+
+
+
+def test_root_sdk_also_checks_server_side_delegation_requirement(monkeypatch):
+    monkeypatch.delenv("AGENTGUARD_PARENT_AGENT_ID", raising=False)
+    monkeypatch.delenv("AGENTGUARD_DELEGATION_ID", raising=False)
+    captured = {}
+
+    class Response:
+        status_code = 200
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"allowed": True, "delegation_required": False}
+
+    def fake_post(url, **kwargs):
+        captured.update(kwargs)
+        return Response()
+
+    monkeypatch.setattr("agentguard.sdk.requests.post", fake_post)
+    AgentGuard._verify_delegated_tool_scope(DummyGuard(), "Read")
+    assert captured["json"]["parent_agent_id"] == ""
+    assert captured["json"]["delegation_id"] == ""
