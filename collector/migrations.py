@@ -154,11 +154,36 @@ class Migration:
     apply: Callable[[Ctx], None]
 
 
+
+def _m0005_multi_agent_authority(ctx: Ctx) -> None:
+    """Persistent delegations, value-free lineage and user-scoped RBAC."""
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_delegations (
+        delegation_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
+        parent_agent_id TEXT NOT NULL, child_agent_id TEXT NOT NULL,
+        scopes TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL, parent_delegation_id TEXT NULL,
+        revoked_at DOUBLE PRECISION NULL)""")
+    ctx.create_index("idx_agent_delegations_tenant", "agent_delegations", "tenant_id, created_at")
+    ctx.create_index("idx_agent_delegations_parent", "agent_delegations", "parent_delegation_id")
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_lineage_events (
+        event_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, org_id TEXT NOT NULL,
+        trace_id TEXT NULL, parent_agent_id TEXT NULL, agent_id TEXT NOT NULL,
+        delegation_id TEXT NULL, event_kind TEXT NOT NULL, tool_name TEXT NULL,
+        data_ids TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL)""")
+    ctx.create_index("idx_agent_lineage_tenant_time", "agent_lineage_events", "tenant_id, created_at")
+    ctx.create_index("idx_agent_lineage_trace", "agent_lineage_events", "trace_id")
+    ctx.execute("""CREATE TABLE IF NOT EXISTS user_permission_overrides (
+        tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        permission TEXT NOT NULL, effect TEXT NOT NULL CHECK(effect IN ('allow','deny')),
+        updated_by TEXT NOT NULL, updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY(tenant_id, org_id, user_id, permission))""")
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "baseline", _m0001_baseline),
     Migration(2, "users_password_hash", _m0002_users_password_hash),
     Migration(3, "users_oidc_identity", _m0003_users_oidc_identity),
     Migration(4, "llm_judge_configs", _m0004_llm_judge_configs),
+    Migration(5, "multi_agent_authority", _m0005_multi_agent_authority),
 ]
 
 _CREATE_TABLE = (
