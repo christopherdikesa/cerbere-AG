@@ -90,6 +90,12 @@ class DelegationRegistry:
             identifier=delegation_id or str(uuid.uuid4())
             self._execute(conn,"INSERT INTO agent_delegations (delegation_id,tenant_id,parent_agent_id,child_agent_id,scopes,expires_at,created_at,parent_delegation_id,revoked_at) VALUES (?,?,?,?,?,?,?,?,NULL)",(identifier,tenant_id,parent_agent_id,child_agent_id,json.dumps(sorted(scopes)),expires,now,parent_delegation_id))
             if org_id:
+                # Serialize grant creation against an explicit root promotion.
+                self._execute(
+                    conn,
+                    "UPDATE agents SET agent_id = agent_id WHERE agent_id = ? AND tenant_id = ? AND org_id = ?",
+                    (child_agent_id, tenant_id, org_id),
+                )
                 self._execute(
                     conn,
                     """INSERT INTO agent_delegation_requirements
@@ -156,6 +162,20 @@ class DelegationRegistry:
         ensure_migrated()
         conn = get_conn()
         try:
+            # Lock the agent row so a concurrent grant cannot race promotion.
+            self._execute(
+                conn,
+                "UPDATE agents SET agent_id = agent_id WHERE agent_id = ? AND tenant_id = ? AND org_id = ?",
+                (agent_id, tenant_id, org_id),
+            )
+            active = self._execute(
+                conn,
+                "SELECT delegation_id FROM agent_delegations WHERE tenant_id = ? AND child_agent_id = ? AND revoked_at IS NULL AND expires_at > ?",
+                (tenant_id, agent_id, time.time()),
+            ).fetchone()
+            if active is not None:
+                conn.rollback()
+                return False
             cur = self._execute(
                 conn,
                 "DELETE FROM agent_delegation_requirements WHERE tenant_id = ? AND org_id = ? AND agent_id = ?",
