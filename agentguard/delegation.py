@@ -4,8 +4,24 @@ import json
 import time
 import uuid
 from dataclasses import dataclass
-from collector.db import get_conn, is_postgres
-from collector.migrations import ensure_migrated
+
+
+def __get_conn():
+    from collector.db import get_conn
+
+    return get_conn()
+
+
+def __is_postgres():
+    from collector.db import is_postgres
+
+    return is_postgres()
+
+
+def __ensure_migrated():
+    from collector.migrations import ensure_migrated
+
+    ensure_migrated()
 
 @dataclass(frozen=True)
 class Delegation:
