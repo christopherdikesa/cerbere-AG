@@ -70,6 +70,7 @@ def normalize_codex_event(payload: dict[str, Any]) -> NormalizedHookEvent:
             session_id=session_id,
             event_kind=kind,
             metadata=metadata,
+            result=payload.get("tool_response") if event == "PostToolUse" else None,
         )
 
     metadata["source"] = (
@@ -201,6 +202,19 @@ def run_codex_hook(
                     )
                 }, False
             raise
+
+        if event_name == "PostToolUse" and event.result is not None:
+            from agentguard.result_inspection import inspect_result
+
+            inspected = inspect_result(event.result)
+            if not inspected.safe or any(
+                finding.category == "secret_exposure" for finding in inspected.findings
+            ):
+                return _codex_response(
+                    "PostToolUse",
+                    False,
+                    "Cerbere withheld a tool result after security inspection.",
+                ), False
 
         if event_name == "PostToolUse" and cloaker.enabled:
             tool_response = payload.get("tool_response")
