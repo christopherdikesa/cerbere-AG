@@ -31,7 +31,7 @@ export default function Access() {
 
   const delegations = useQuery({
     queryKey: ['security', 'delegations'],
-    queryFn: () => get<{ delegations: Delegation[] }>('/api/security/delegations'),
+    queryFn: () => get<{ delegations: Delegation[]; can_manage: boolean }>('/api/security/delegations'),
   })
   const lineage = useQuery({
     queryKey: ['security', 'lineage'],
@@ -97,6 +97,7 @@ export default function Access() {
           <div><h3 className="font-medium text-paper">Delegations</h3><p className="text-xs text-dim">{active} active grants · revocation cascades to descendants</p></div>
           <span className="text-xs text-faint">{delegations.data?.delegations.length || 0} total</span>
         </div>
+        {delegations.data?.can_manage && (
         <div className="grid gap-3 p-4 md:grid-cols-2">
           <label className="text-xs text-dim">Parent agent ID<input value={parent} onChange={(e) => setParent(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
           <label className="text-xs text-dim">Child agent ID<input value={child} onChange={(e) => setChild(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
@@ -105,6 +106,7 @@ export default function Access() {
           <label className="text-xs text-dim">Parent delegation ID (for a sub-delegation)<input value={parentDelegation} onChange={(e) => setParentDelegation(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
           <div className="flex items-end"><Button disabled={!parent.trim() || !child.trim() || !scopes.trim() || create.isPending} onClick={() => create.mutate()}>Create delegation</Button></div>
         </div>
+        )}
         {delegations.isError && <div className="px-4 pb-3"><ErrorNote message={(delegations.error as Error).message} /></div>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-xs">
@@ -114,7 +116,7 @@ export default function Access() {
               <td className="px-4 py-3 text-dim">{d.scopes.join(', ')}</td>
               <td className="px-4 py-3 text-dim">{new Date(d.expires_at * 1000).toLocaleString()}</td>
               <td className="px-4 py-3" style={{ color: d.active ? 'var(--color-allow)' : 'var(--color-block)' }}>{d.active ? 'Active' : d.revoked_at ? 'Revoked' : 'Expired'}</td>
-              <td className="px-4 py-3 text-right">{d.active && <Button variant="danger" disabled={revoke.isPending} onClick={() => revoke.mutate(d.delegation_id)}>Revoke tree</Button>}</td>
+              <td className="px-4 py-3 text-right">{d.active && delegations.data?.can_manage && <Button variant="danger" disabled={revoke.isPending} onClick={() => revoke.mutate(d.delegation_id)}>Revoke tree</Button>}</td>
             </tr>)}</tbody>
           </table>
         </div>
