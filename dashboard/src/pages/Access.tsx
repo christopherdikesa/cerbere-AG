@@ -44,7 +44,7 @@ export default function Access() {
   const userAccess = useQuery({
     queryKey: ['security', 'user-access', userId],
     queryFn: () => get<{ overrides: Override[] }>(`/api/security/access/users/${encodeURIComponent(userId)}`),
-    enabled: userId.trim().length > 0,
+    enabled: userId.trim().length > 0 && !catalog.isError,
   })
   const create = useMutation({
     mutationFn: () => post('/api/security/delegations', {
@@ -136,6 +136,7 @@ export default function Access() {
         {lineage.isError && <div className="p-4"><ErrorNote message={(lineage.error as Error).message} /></div>}
       </Panel>
 
+      {!catalog.isError && (
       <Panel>
         <div className="border-b border-line p-4"><h3 className="font-medium text-paper">Human RBAC overrides</h3><p className="text-xs text-dim">Explicit allow/deny rules take precedence over the user's role. Admin only.</p></div>
         <div className="space-y-3 p-4">
@@ -155,6 +156,7 @@ export default function Access() {
           <Button disabled={!userId.trim() || saveAccess.isPending} onClick={() => saveAccess.mutate()}>Save user permissions</Button>
         </div>
       </Panel>
+      )}
     </div>
   )
 }
