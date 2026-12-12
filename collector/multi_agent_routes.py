@@ -47,7 +47,7 @@ def list_delegations():
     identity=resolve_full_identity()
     if not _permission_allowed(identity,"delegations:read"):
         return jsonify({"error":"Forbidden","required_permission":"delegations:read"}),403
-    return jsonify({"delegations":[_delegation_dict(x) for x in registry.list(identity.tenant_id)]})
+    return jsonify({"delegations":[_delegation_dict(x) for x in registry.list(identity.tenant_id)],"can_manage":_permission_allowed(identity,"delegations:manage")})
 
 @security_bp.post("/delegations")
 @require_auth
