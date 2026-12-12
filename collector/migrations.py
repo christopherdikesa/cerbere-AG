@@ -178,12 +178,28 @@ def _m0005_multi_agent_authority(ctx: Ctx) -> None:
         updated_by TEXT NOT NULL, updated_at DOUBLE PRECISION NOT NULL,
         PRIMARY KEY(tenant_id, org_id, user_id, permission))""")
 
+
+def _m0006_data_provenance_index(ctx: Ctx) -> None:
+    """Ensure canonical value-free data provenance exists on every backend."""
+    ctx.execute("""CREATE TABLE IF NOT EXISTS agent_data_provenance (
+        event_id TEXT NOT NULL, data_id TEXT NOT NULL, tenant_id TEXT NOT NULL,
+        org_id TEXT NOT NULL, agent_id TEXT NOT NULL, session_id TEXT NOT NULL,
+        parent_data_ids TEXT NOT NULL, classification TEXT NOT NULL,
+        source TEXT NOT NULL, transformation TEXT NOT NULL,
+        content_sha256 TEXT NULL, occurred_at DOUBLE PRECISION NOT NULL,
+        received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(event_id, data_id))""")
+    ctx.create_index("idx_agent_data_provenance_tenant", "agent_data_provenance", "tenant_id, org_id, occurred_at")
+    ctx.create_index("idx_agent_data_provenance_data", "agent_data_provenance", "data_id")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "baseline", _m0001_baseline),
     Migration(2, "users_password_hash", _m0002_users_password_hash),
     Migration(3, "users_oidc_identity", _m0003_users_oidc_identity),
     Migration(4, "llm_judge_configs", _m0004_llm_judge_configs),
     Migration(5, "multi_agent_authority", _m0005_multi_agent_authority),
+    Migration(6, "data_provenance_index", _m0006_data_provenance_index),
 ]
 
 _CREATE_TABLE = (
