@@ -1,8 +1,10 @@
 """Control-plane APIs for agent authority, lineage and human RBAC."""
 from __future__ import annotations
+
 import json
 import time
 import uuid
+
 from flask import Blueprint, jsonify, request
 
 from agentguard.delegation import DelegationError, DelegationRegistry
