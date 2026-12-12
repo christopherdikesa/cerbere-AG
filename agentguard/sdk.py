@@ -1815,10 +1815,19 @@ class AgentGuard:
             self._consume_approval(approval_id, tool_name, params)
 
         # Canonical pre-execution event. Strict deployments can require persistence.
+        from agentguard.lineage import build_provenance_records
+
+        input_lineage = build_provenance_records(
+            self._masker.mask_payload(params),
+            source=f"tool.input:{tool_name}",
+            classification=taint_level,
+            transformation="observed_input",
+        )
         self._emit_agent_event(
             "tool.pre",
             tool_name=tool_name,
             arguments=params,
+            provenance_records=input_lineage,
             metadata={
                 "decision": policy_decision.action,
                 "decision_source": policy_decision.source,
@@ -1870,6 +1879,15 @@ class AgentGuard:
 
             raise
 
+        result_lineage = build_provenance_records(
+            self._masker.mask_payload(result),
+            source=f"tool.result:{tool_name}",
+            classification=(
+                "UNTRUSTED" if _is_untrusted_source(tool_name) else "INTERNAL"
+            ),
+            transformation="observed_result",
+            parent_data_ids=[record["data_id"] for record in input_lineage],
+        )
         self._emit_agent_event(
             "tool.result",
             tool_name=tool_name,
@@ -1879,6 +1897,7 @@ class AgentGuard:
                 "length": len(str(result)),
                 "type": type(result).__name__,
             },
+            provenance_records=result_lineage,
             metadata={"status": "completed"},
         )
 
