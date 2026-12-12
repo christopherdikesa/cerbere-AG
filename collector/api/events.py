@@ -6,8 +6,8 @@ import json
 
 from flask import current_app, g, jsonify, request
 
-from agentguard.event_contract import AgentEvent, EventKind
 from agentguard.delegation import DelegationRegistry
+from agentguard.event_contract import AgentEvent, EventKind
 from collector.api.helpers import (
     _db_run,
     _reject_if_agent_disconnected,
@@ -16,8 +16,8 @@ from collector.api.helpers import (
     api_bp,
 )
 from collector.db import get_db, is_postgres, redact_pii, sql_placeholder
-from collector.migrations import ensure_migrated
 from collector.extensions import limiter
+from collector.migrations import ensure_migrated
 
 
 @api_bp.route("/events", methods=["POST"])
