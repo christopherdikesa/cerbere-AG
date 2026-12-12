@@ -34,7 +34,23 @@ def server(tmp_path, monkeypatch):
 
     from collector.app import create_app
     from collector.db import init_db
+    import agentguard.sdk as sdk_module
 
+    original_post = sdk_module.requests.post
+
+    class RootAuthorizationResponse:
+        status_code = 200
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"allowed": True, "delegation_required": False}
+
+    def fake_post(url, *args, **kwargs):
+        if url.endswith("/api/security/delegations/authorize"):
+            return RootAuthorizationResponse()
+        return original_post(url, *args, **kwargs)
+
+    monkeypatch.setattr(sdk_module.requests, "post", fake_post)
     init_db()
     app = create_app()
     cookie = app.config.get("AUTH_COOKIE", auth.MAGIC_LINK_COOKIE)
