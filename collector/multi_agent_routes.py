@@ -5,7 +5,7 @@ import time
 import uuid
 from flask import Blueprint, jsonify, request
 from agentguard.delegation import DelegationError, DelegationRegistry
-from collector.auth import require_auth, require_role, resolve_full_identity
+from collector.auth import require_auth, resolve_full_identity
 from collector.db import get_conn, is_postgres
 from collector.migrations import ensure_migrated
 
@@ -14,6 +14,23 @@ registry=DelegationRegistry()
 
 def _sql(conn, sql, params=()):
     cur=conn.cursor(); cur.execute(sql.replace("?", "%s") if is_postgres() else sql,params); return cur
+
+def _permission_allowed(identity, permission):
+    if identity is None or getattr(identity.identity_type,"value",identity.identity_type)!="user":
+        return False
+    try:
+        ensure_migrated()
+        conn=get_conn()
+        try:
+            row=_sql(conn,"SELECT effect FROM user_permission_overrides WHERE tenant_id=? AND org_id=? AND user_id=? AND permission=?",(identity.tenant_id,identity.org_id,identity.subject_id,permission)).fetchone()
+        finally:
+            conn.close()
+        if row is not None:
+            return row[0] == "allow"
+        from agentguard.identity import role_has_permission
+        return role_has_permission(identity.role,permission)
+    except Exception:
+        return False
 
 def _identity():
     identity=resolve_full_identity()
@@ -26,10 +43,10 @@ def _delegation_dict(item):
 
 @security_bp.get("/delegations")
 @require_auth
-@require_role("admin","developer","auditor")
 def list_delegations():
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if not _permission_allowed(identity,"delegations:read"):
+        return jsonify({"error":"Forbidden","required_permission":"delegations:read"}),403
     return jsonify({"delegations":[_delegation_dict(x) for x in registry.list(identity.tenant_id)]})
 
 @security_bp.post("/delegations")
@@ -39,8 +56,8 @@ def create_delegation():
     if identity is None: return jsonify({"error":"authenticated identity required"}),401
     identity_type=getattr(identity.identity_type,"value",identity.identity_type)
     if identity_type == "user":
-        if getattr(identity.role,"value",identity.role) not in {"admin","developer"}:
-            return jsonify({"error":"admin or developer role required"}),403
+        if not _permission_allowed(identity,"delegations:manage"):
+            return jsonify({"error":"Forbidden","required_permission":"delegations:manage"}),403
     elif identity_type != "agent":
         return jsonify({"error":"user or agent identity required"}),403
     data=request.get_json(silent=True) or {}
@@ -76,8 +93,8 @@ def revoke_delegation(delegation_id):
     if identity is None: return jsonify({"error":"authenticated identity required"}),401
     identity_type=getattr(identity.identity_type,"value",identity.identity_type)
     if identity_type == "user":
-        if getattr(identity.role,"value",identity.role) not in {"admin","developer"}:
-            return jsonify({"error":"admin or developer role required"}),403
+        if not _permission_allowed(identity,"delegations:manage"):
+            return jsonify({"error":"Forbidden","required_permission":"delegations:manage"}),403
     elif identity_type == "agent":
         target=registry.get(delegation_id)
         if target is None or target.tenant_id!=identity.tenant_id or target.parent_agent_id!=identity.subject_id:
@@ -133,10 +150,10 @@ def ingest_lineage():
 
 @security_bp.get("/lineage")
 @require_auth
-@require_role("admin","developer","auditor")
 def list_lineage():
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if not _permission_allowed(identity,"lineage:read"):
+        return jsonify({"error":"Forbidden","required_permission":"lineage:read"}),403
     ensure_migrated(); conn=get_conn()
     try:
         rows=_sql(conn,"SELECT event_id,trace_id,parent_agent_id,agent_id,delegation_id,event_kind,tool_name,data_ids,created_at FROM agent_lineage_events WHERE tenant_id=? AND org_id=? ORDER BY created_at DESC LIMIT 250",(identity.tenant_id,identity.org_id)).fetchall()
@@ -148,19 +165,19 @@ def list_lineage():
 
 @security_bp.get("/access")
 @require_auth
-@require_role("admin")
 def access_matrix():
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if not _permission_allowed(identity,"rbac:manage"):
+        return jsonify({"error":"Forbidden","required_permission":"rbac:manage"}),403
     from collector.authz import Action
     return jsonify({"permissions":[x.value for x in Action],"roles":["admin","developer","auditor","viewer","agent"]})
 
 @security_bp.get("/access/users/<user_id>")
 @require_auth
-@require_role("admin")
 def get_user_access(user_id):
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if not _permission_allowed(identity,"rbac:manage"):
+        return jsonify({"error":"Forbidden","required_permission":"rbac:manage"}),403
     ensure_migrated(); conn=get_conn()
     try:
         rows=_sql(conn,"SELECT permission,effect,updated_by,updated_at FROM user_permission_overrides WHERE tenant_id=? AND org_id=? AND user_id=? ORDER BY permission",(identity.tenant_id,identity.org_id,user_id)).fetchall()
@@ -169,10 +186,10 @@ def get_user_access(user_id):
 
 @security_bp.put("/access/users/<user_id>")
 @require_auth
-@require_role("admin")
 def set_user_access(user_id):
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if not _permission_allowed(identity,"rbac:manage"):
+        return jsonify({"error":"Forbidden","required_permission":"rbac:manage"}),403
     data=request.get_json(silent=True) or {}; overrides=data.get("overrides")
     if not isinstance(overrides,list) or len(overrides)>100: return jsonify({"error":"overrides must be an array (max 100)"}),400
     from collector.authz import Action
