@@ -517,6 +517,7 @@ class AgentGuard:
         arguments: dict[str, Any] | None = None,
         result: Any = None,
         metadata: dict[str, Any] | None = None,
+        provenance_records: list[dict[str, Any]] | None = None,
         fail_closed: bool = False,
     ) -> bool:
         """Send a surface-neutral event to the authenticated collector boundary."""
@@ -526,18 +527,25 @@ class AgentGuard:
                     "AgentGuard DENY: API key required for canonical event persistence"
                 )
             return False
+        event_metadata = dict(metadata or {})
+        parent_agent_id = os.getenv("AGENTGUARD_PARENT_AGENT_ID", "").strip()
+        delegation_id = os.getenv("AGENTGUARD_DELEGATION_ID", "").strip()
+        if parent_agent_id and delegation_id:
+            event_metadata.setdefault("delegation_id", delegation_id)
         payload = {
             "event_id": uuid7(),
             "kind": kind,
             "timestamp": time.time(),
             "session_id": self.trace_id,
             "correlation_id": self.correlation_id,
+            "parent_agent_id": parent_agent_id or None,
             "integration_id": self.integration_id,
             "surface": self.surface,
             "tool_name": tool_name,
             "arguments": self._masker.mask_payload(arguments or {}),
             "result": result,
-            "metadata": metadata or {},
+            "provenance_records": provenance_records or [],
+            "metadata": event_metadata,
         }
         # Best-effort telemetry must never add network latency to tool execution.
         # Strict mode is deliberately synchronous: execution cannot proceed until
