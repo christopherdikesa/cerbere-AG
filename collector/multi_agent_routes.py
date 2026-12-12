@@ -82,7 +82,7 @@ def create_delegation():
             if row is None: return jsonify({"error":"parent and child must be active agents in your tenant and organization"}),404
     finally: conn.close()
     try:
-        item=registry.grant(tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=child,scopes=set(scopes),ttl_seconds=ttl,parent_delegation_id=parent_delegation_id)
+        item=registry.grant(tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=child,scopes=set(scopes),ttl_seconds=ttl,parent_delegation_id=parent_delegation_id,org_id=identity.org_id)
     except (DelegationError,ValueError) as exc: return jsonify({"error":str(exc)}),400
     _audit(identity,"delegation.create","delegation",item.delegation_id,{"parent_agent_id":parent,"child_agent_id":child,"scopes":sorted(item.scopes),"parent_delegation_id":parent_delegation_id})
     return jsonify({"delegation":_delegation_dict(item)}),201
@@ -117,6 +117,23 @@ def revoke_delegation(delegation_id):
     _audit(identity,"delegation.revoke","delegation",delegation_id,{"revoked_descendants":len(revoked)})
     return jsonify({"revoked":revoked,"count":len(revoked)})
 
+@security_bp.delete("/delegations/requirements/<agent_id>")
+@require_auth
+def clear_delegation_requirement(agent_id):
+    identity=resolve_full_identity()
+    if not _permission_allowed(identity,"delegations:manage"):
+        return jsonify({"error":"Forbidden","required_permission":"delegations:manage"}),403
+    conn=get_conn()
+    try:
+        row=_sql(conn,"SELECT agent_id FROM agents WHERE agent_id=? AND tenant_id=? AND org_id=? AND active=TRUE",(agent_id,identity.tenant_id,identity.org_id)).fetchone()
+    finally: conn.close()
+    if row is None: return jsonify({"error":"agent not found"}),404
+    active=[x for x in registry.list(identity.tenant_id,org_id=identity.org_id) if x.child_agent_id==agent_id and x.revoked_at is None and x.expires_at>time.time()]
+    if active: return jsonify({"error":"revoke or expire all incoming grants before promoting this agent"}),409
+    changed=registry.clear_requirement(identity.tenant_id,identity.org_id,agent_id)
+    if changed: _audit(identity,"delegation.requirement.clear","agent",agent_id,{"promoted_to_root":True})
+    return jsonify({"agent_id":agent_id,"delegation_required":False,"changed":changed})
+
 @security_bp.post("/delegations/authorize")
 @require_auth
 def authorize_delegation():
@@ -125,11 +142,18 @@ def authorize_delegation():
     if not identity or getattr(identity.identity_type,"value",identity.identity_type)!="agent":
         return jsonify({"allowed":False,"error":"agent identity required"}),403
     data=request.get_json(silent=True) or {}
-    parent=str(data.get("parent_agent_id") or "")
-    delegation_id=str(data.get("delegation_id") or "")
-    scope=str(data.get("scope") or "")
-    if not parent or not delegation_id or not scope or len(scope)>256:
-        return jsonify({"allowed":False,"error":"parent, delegation and scope are required"}),400
+    parent=str(data.get("parent_agent_id") or "").strip()
+    delegation_id=str(data.get("delegation_id") or "").strip()
+    scope=str(data.get("scope") or "").strip()
+    if not scope or len(scope)>256:
+        return jsonify({"allowed":False,"error":"scope is required"}),400
+    if not parent and not delegation_id:
+        # The server, not local environment variables, decides whether this
+        # authenticated agent is allowed to operate as an independent root.
+        allowed=not registry.is_required(identity.tenant_id,identity.subject_id)
+        return jsonify({"allowed":allowed,"delegation_required":not allowed}), (200 if allowed else 403)
+    if not parent or not delegation_id:
+        return jsonify({"allowed":False,"error":"parent and delegation must be supplied together"}),403
     allowed=registry.authorize(delegation_id,tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=identity.subject_id,scope=scope)
     return jsonify({"allowed":allowed}), (200 if allowed else 403)
 
