@@ -84,6 +84,7 @@ def create_delegation():
     try:
         item=registry.grant(tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=child,scopes=set(scopes),ttl_seconds=ttl,parent_delegation_id=parent_delegation_id)
     except (DelegationError,ValueError) as exc: return jsonify({"error":str(exc)}),400
+    _audit(identity,"delegation.create","delegation",item.delegation_id,{"parent_agent_id":parent,"child_agent_id":child,"scopes":sorted(item.scopes),"parent_delegation_id":parent_delegation_id})
     return jsonify({"delegation":_delegation_dict(item)}),201
 
 @security_bp.post("/delegations/<delegation_id>/revoke")
