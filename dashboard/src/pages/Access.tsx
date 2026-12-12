@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { get, post, put } from '../lib/api'
+import { del, get, post, put } from '../lib/api'
 import { Button, ErrorNote, Panel, useToast } from '../components/ui'
 
 type Delegation = {
@@ -25,6 +25,7 @@ export default function Access() {
   const [scopes, setScopes] = useState('tools.read, tools.write')
   const [ttl, setTtl] = useState('3600')
   const [parentDelegation, setParentDelegation] = useState('')
+  const [promoteAgentId, setPromoteAgentId] = useState('')
   const [userId, setUserId] = useState('')
   const [selectedPermission, setSelectedPermission] = useState('')
   const [effect, setEffect] = useState<'allow' | 'deny'>('deny')
@@ -69,6 +70,14 @@ export default function Access() {
     },
     onError: (e: Error) => toast(e.message, 'error'),
   })
+  const promote = useMutation({
+    mutationFn: () => del(`/api/security/delegations/requirements/${encodeURIComponent(promoteAgentId.trim())}`),
+    onSuccess: () => {
+      toast('Agent promoted to independent root identity.')
+      setPromoteAgentId('')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
   const saveAccess = useMutation({
     mutationFn: () => put(`/api/security/access/users/${encodeURIComponent(userId)}`, { overrides }),
     onSuccess: () => {
@@ -107,6 +116,14 @@ export default function Access() {
           <label className="text-xs text-dim">Parent delegation ID (for a sub-delegation)<input value={parentDelegation} onChange={(e) => setParentDelegation(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" /></label>
           <div className="flex items-end"><Button disabled={!parent.trim() || !child.trim() || !scopes.trim() || create.isPending} onClick={() => create.mutate()}>Create delegation</Button></div>
         </div>
+        )}
+        {delegations.data?.can_manage && (
+          <div className="flex flex-wrap items-end gap-2 border-t border-line p-4">
+            <label className="min-w-[220px] flex-1 text-xs text-dim">Promote agent to independent root (only after all incoming grants are revoked or expired)
+              <input value={promoteAgentId} onChange={(e) => setPromoteAgentId(e.target.value)} className="mt-1 w-full rounded border border-line bg-ink px-3 py-2 text-sm text-paper" />
+            </label>
+            <Button variant="danger" disabled={!promoteAgentId.trim() || promote.isPending} onClick={() => promote.mutate()}>Promote to root</Button>
+          </div>
         )}
         {delegations.isError && <div className="px-4 pb-3"><ErrorNote message={(delegations.error as Error).message} /></div>}
         <div className="overflow-x-auto">
