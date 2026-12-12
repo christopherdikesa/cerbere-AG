@@ -5,6 +5,7 @@ from agentguard.models import SecurityException
 
 
 class DummyGuard:
+    api_key = "child-api-key"
     collector_url = "https://collector.example"
     collector_timeout = 5.0
     def _headers(self):
