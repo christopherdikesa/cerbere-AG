@@ -22,13 +22,13 @@ Configure a delegated child with:
 - AGENTGUARD_DELEGATION_ID: the grant ID created by the control plane;
 - AGENTGUARD_COLLECTOR_URL: collector base URL.
 
-Before a native pre-tool action is evaluated, the decision bridge asks the collector to verify the exact tenant, authenticated child identity, parent, grant, expiry, ancestor chain and tools.<normalized-tool-name> scope. An unavailable authorization endpoint fails closed for delegated agents. Root agents without a parent delegation continue to use their own agent policy.
+Before every SDK tool execution, the core SDK synchronously asks the collector to verify the authenticated agent's execution mode. Root agents are allowed only when the server has no delegated-only binding for that identity. A child must present its parent ID and grant ID; the collector verifies tenant, authenticated child identity, parent, grant, expiry, ancestor chain and tools.<normalized-tool-name> scope. A child cannot bypass delegation by removing local environment variables: the delegated-only requirement is bound to the registered agent identity in the database and survives revocation. An unavailable authorization endpoint fails closed for both root and delegated agents.
 
 An authorized human administrator/developer can create a root grant. A delegated child agent can create a descendant grant through POST /api/security/delegations using its own API key, its own agent ID as parent_agent_id, and its parent_delegation_id. The registry enforces scope and expiry attenuation. A child can revoke only its own child-delegation subtree; a human with delegations:manage can revoke any grant in the tenant.
 
 ## Revocation
 
-Revoking a grant marks the grant and all currently known descendants revoked in one database transaction. Runtime authorization also checks every ancestor on every request. Therefore, even if a descendant record is stale or a worker has cached an earlier grant, a revoked ancestor makes the whole chain invalid.
+Revoking a grant marks the grant and all currently known descendants revoked in one database transaction. Runtime authorization also checks every ancestor on every request. Therefore, even if a descendant record is stale or a worker has cached an earlier grant, a revoked ancestor makes the whole chain invalid. The child identity remains delegated-only after revocation, so it cannot silently fall back to root authority. A human with delegations:manage can explicitly promote it back to independent-root mode after all incoming grants are expired or revoked; this promotion is audited.
 
 ## Lineage
 
