@@ -16,6 +16,7 @@ from collector.api.helpers import (
     api_bp,
 )
 from collector.db import get_db, is_postgres, redact_pii, sql_placeholder
+from collector.migrations import ensure_migrated
 from collector.extensions import limiter
 
 
@@ -65,6 +66,7 @@ def receive_agent_event():
     except (TypeError, ValueError) as exc:
         return jsonify({"error": "Invalid AgentEvent", "detail": str(exc)[:300]}), 400
 
+    ensure_migrated()
     delegation_id = str(event.metadata.get("delegation_id") or "").strip() or None
     if event.parent_agent_id:
         if not delegation_id:
