@@ -136,7 +136,7 @@ export default function Access() {
         <div className="space-y-3 p-4">
           <div className="flex flex-wrap gap-2">
             <input aria-label="User ID" placeholder="User ID" value={userId} onChange={(e) => setUserId(e.target.value)} className="min-w-[220px] flex-1 rounded border border-line bg-ink px-3 py-2 text-sm text-paper" />
-            <Button variant="secondary" disabled={!userId.trim() || userAccess.isLoading} onClick={loadUserAccess}>Load overrides</Button>
+            <Button variant="ghost" disabled={!userId.trim() || userAccess.isLoading} onClick={loadUserAccess}>Load overrides</Button>
           </div>
           <div className="grid gap-2 md:grid-cols-[1fr_150px_auto]">
             <select value={selectedPermission} onChange={(e) => setSelectedPermission(e.target.value)} className="rounded border border-line bg-ink px-3 py-2 text-sm text-paper">
@@ -144,7 +144,7 @@ export default function Access() {
               {(catalog.data?.permissions || []).map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
             <select value={effect} onChange={(e) => setEffect(e.target.value as 'allow' | 'deny')} className="rounded border border-line bg-ink px-3 py-2 text-sm text-paper"><option value="allow">Allow</option><option value="deny">Deny</option></select>
-            <Button variant="secondary" disabled={!selectedPermission || overrides.some((o) => o.permission === selectedPermission)} onClick={() => setOverrides((v) => [...v, { permission: selectedPermission, effect }])}>Add override</Button>
+            <Button variant="ghost" disabled={!selectedPermission || overrides.some((o) => o.permission === selectedPermission)} onClick={() => setOverrides((v) => [...v, { permission: selectedPermission, effect }])}>Add override</Button>
           </div>
           <div className="space-y-2">{overrides.map((o) => <div key={o.permission} className="flex items-center justify-between rounded border border-line px-3 py-2 text-sm"><span className="font-mono text-paper">{o.permission}</span><span className="flex items-center gap-3"><span className={o.effect === 'allow' ? 'text-emerald-400' : 'text-red-300'}>{o.effect}</span><button className="text-dim hover:text-paper" onClick={() => setOverrides((v) => v.filter((x) => x.permission !== o.permission))}>Remove</button></span></div>)}</div>
           <Button disabled={!userId.trim() || saveAccess.isPending} onClick={() => saveAccess.mutate()}>Save user permissions</Button>
