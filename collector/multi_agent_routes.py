@@ -130,8 +130,10 @@ def clear_delegation_requirement(agent_id):
     active=[x for x in registry.list(identity.tenant_id,org_id=identity.org_id) if x.child_agent_id==agent_id and x.revoked_at is None and x.expires_at>time.time()]
     if active: return jsonify({"error":"revoke or expire all incoming grants before promoting this agent"}),409
     changed=registry.clear_requirement(identity.tenant_id,identity.org_id,agent_id)
-    if changed: _audit(identity,"delegation.requirement.clear","agent",agent_id,{"promoted_to_root":True})
-    return jsonify({"agent_id":agent_id,"delegation_required":False,"changed":changed})
+    if not changed:
+        return jsonify({"error":"delegation requirement could not be cleared; check for active incoming grants"}),409
+    _audit(identity,"delegation.requirement.clear","agent",agent_id,{"promoted_to_root":True})
+    return jsonify({"agent_id":agent_id,"delegation_required":False,"changed":True})
 
 @security_bp.post("/delegations/authorize")
 @require_auth
