@@ -31,7 +31,7 @@ def test_delegation_persists_and_authorizes_across_registry_instances(registry):
 def test_child_cannot_expand_scope_or_outlive_parent(registry):
     root = registry.grant(
         tenant_id="tenant-a", parent_agent_id="root", child_agent_id="worker",
-        scopes={"tools.read"}, ttl_seconds=120,
+        scopes={"tools.read", "delegations:delegate"}, ttl_seconds=120,
     )
     with pytest.raises(DelegationError, match="scopes exceed"):
         registry.grant(
@@ -48,7 +48,7 @@ def test_child_cannot_expand_scope_or_outlive_parent(registry):
 def test_revocation_cascades_and_invalidates_descendants(registry):
     root = registry.grant(
         tenant_id="tenant-a", parent_agent_id="root", child_agent_id="worker",
-        scopes={"tools.*"}, ttl_seconds=3600,
+        scopes={"tools.*", "delegations:delegate"}, ttl_seconds=3600,
     )
     child = registry.grant(
         tenant_id="tenant-a", parent_agent_id="worker", child_agent_id="grandchild",
@@ -90,3 +90,16 @@ def test_delegated_only_binding_survives_revocation_until_human_promotion(regist
     assert DelegationRegistry().is_required("tenant-a", "worker")
     assert registry.clear_requirement("tenant-a", "org-a", "worker")
     assert not DelegationRegistry().is_required("tenant-a", "worker")
+
+
+
+def test_parent_must_have_explicit_delegation_scope(registry):
+    root = registry.grant(
+        tenant_id="tenant-a", parent_agent_id="root", child_agent_id="worker",
+        scopes={"tools.read"}, ttl_seconds=3600,
+    )
+    with pytest.raises(DelegationError, match="authority to create descendants"):
+        registry.grant(
+            tenant_id="tenant-a", parent_agent_id="worker", child_agent_id="grandchild",
+            scopes={"tools.read"}, ttl_seconds=120, parent_delegation_id=root.delegation_id,
+        )
