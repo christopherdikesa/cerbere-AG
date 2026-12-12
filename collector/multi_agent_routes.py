@@ -34,13 +34,25 @@ def list_delegations():
 
 @security_bp.post("/delegations")
 @require_auth
-@require_role("admin","developer")
 def create_delegation():
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if identity is None: return jsonify({"error":"authenticated identity required"}),401
+    identity_type=getattr(identity.identity_type,"value",identity.identity_type)
+    if identity_type == "user":
+        if getattr(identity.role,"value",identity.role) not in {"admin","developer"}:
+            return jsonify({"error":"admin or developer role required"}),403
+    elif identity_type != "agent":
+        return jsonify({"error":"user or agent identity required"}),403
     data=request.get_json(silent=True) or {}
     parent=str(data.get("parent_agent_id") or "").strip()
     child=str(data.get("child_agent_id") or "").strip()
+    parent_delegation_id=str(data.get("parent_delegation_id") or "").strip() or None
+    if identity_type == "agent" and (parent != identity.subject_id or not parent_delegation_id):
+        return jsonify({"error":"agent delegation must originate from its own active delegated identity"}),403
+    if identity_type == "user" and parent_delegation_id:
+        # Human admins may configure descendants, but the registry still enforces
+        # the parent-child chain and scope/expiry attenuation.
+        pass
     scopes=data.get("scopes")
     if not isinstance(scopes,list) or not all(isinstance(x,str) for x in scopes):
         return jsonify({"error":"scopes must be an array of strings"}),400
@@ -53,16 +65,25 @@ def create_delegation():
             if row is None: return jsonify({"error":"parent and child must be active agents in your tenant and organization"}),404
     finally: conn.close()
     try:
-        item=registry.grant(tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=child,scopes=set(scopes),ttl_seconds=ttl,parent_delegation_id=data.get("parent_delegation_id"))
+        item=registry.grant(tenant_id=identity.tenant_id,parent_agent_id=parent,child_agent_id=child,scopes=set(scopes),ttl_seconds=ttl,parent_delegation_id=parent_delegation_id)
     except (DelegationError,ValueError) as exc: return jsonify({"error":str(exc)}),400
     return jsonify({"delegation":_delegation_dict(item)}),201
 
 @security_bp.post("/delegations/<delegation_id>/revoke")
 @require_auth
-@require_role("admin","developer")
 def revoke_delegation(delegation_id):
-    identity=_identity()
-    if identity is None: return jsonify({"error":"human identity required"}),403
+    identity=resolve_full_identity()
+    if identity is None: return jsonify({"error":"authenticated identity required"}),401
+    identity_type=getattr(identity.identity_type,"value",identity.identity_type)
+    if identity_type == "user":
+        if getattr(identity.role,"value",identity.role) not in {"admin","developer"}:
+            return jsonify({"error":"admin or developer role required"}),403
+    elif identity_type == "agent":
+        target=registry.get(delegation_id)
+        if target is None or target.tenant_id!=identity.tenant_id or target.parent_agent_id!=identity.subject_id:
+            return jsonify({"error":"agent may revoke only its own child delegation tree"}),403
+    else:
+        return jsonify({"error":"unsupported identity"}),403
     revoked=registry.revoke(delegation_id,tenant_id=identity.tenant_id)
     if not revoked: return jsonify({"error":"delegation not found"}),404
     _audit(identity,"delegation.revoke","delegation",delegation_id,{"revoked_descendants":len(revoked)})
