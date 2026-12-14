@@ -11,18 +11,19 @@ an unencrypted backup.
 Configure these repository secrets before enabling the scheduled workflow:
 
 - `DATABASE_URL`: production PostgreSQL connection URL when using PostgreSQL.
-- `AGENTGUARD_DB_TYPE`: explicitly set to `postgres` or `sqlite`. If omitted,
-  the workflow selects PostgreSQL when `DATABASE_URL` is configured and SQLite
-  otherwise.
+- `AGENTGUARD_DB_TYPE`: required; explicitly set to `postgres` or `sqlite`.
+  The workflow does not infer an engine or silently fall back to SQLite.
 - `AGENTGUARD_DB_PATH`: required for SQLite and must point to the real database
   file on the runner. The scheduled runner is ephemeral, so SQLite backups are
   only useful when the database file is made available to that runner.
 - `BACKUP_AGE_RECIPIENT`: the age public recipient, normally an `age1...`
   value generated from the recovery private key.
 
-For PostgreSQL, set `DATABASE_URL` and preferably set
-`AGENTGUARD_DB_TYPE=postgres` explicitly. Do not put the age private key in
-GitHub Actions secrets used by the backup workflow.
+For PostgreSQL, set both `DATABASE_URL` and `AGENTGUARD_DB_TYPE=postgres`.
+Also set `BACKUP_AGE_RECIPIENT`. The workflow validates all required values
+before connecting to the database. It fails before creating an artifact when
+configuration is missing. Do not put the age private key in GitHub Actions
+secrets used by the backup workflow.
 
 ## Generate and protect the recovery key
 
