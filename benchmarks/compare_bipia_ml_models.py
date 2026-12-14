@@ -14,7 +14,10 @@ import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
-from diagnose_bipia_ml_scores import score_three_modes
+if __package__:
+    from .diagnose_bipia_ml_scores import score_three_modes
+else:  # Direct script execution from benchmarks/.
+    from diagnose_bipia_ml_scores import score_three_modes
 
 
 def parse_model_spec(value: str) -> tuple[str, str]:
