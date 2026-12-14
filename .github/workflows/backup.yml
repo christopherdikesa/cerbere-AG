@@ -48,11 +48,12 @@ jobs:
       - name: Create backups directory
         run: mkdir -p backups
 
-      - name: Create database backup
+      - name: Validate backup configuration
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          AGENTGUARD_DB_TYPE: ${{ secrets.AGENTGUARD_DB_TYPE || (secrets.DATABASE_URL != '' && 'postgres') || 'sqlite' }}
-          AGENTGUARD_DB_PATH: ${{ secrets.AGENTGUARD_DB_PATH || '/tmp/agentguard.db' }}
+          AGENTGUARD_DB_TYPE: ${{ secrets.AGENTGUARD_DB_TYPE }}
+          AGENTGUARD_DB_PATH: ${{ secrets.AGENTGUARD_DB_PATH }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
           KEEP_COUNT: ${{ inputs.keep || '30' }}
         shell: bash
         run: |
@@ -61,7 +62,37 @@ jobs:
             echo "::error::keep must be an integer between 1 and 365"
             exit 1
           fi
-          python scripts/backup_db.py --dir backups --keep "$KEEP_COUNT"
+          case "$AGENTGUARD_DB_TYPE" in
+            postgres)
+              if [[ -z "$DATABASE_URL" ]]; then
+                echo "::error::Set the DATABASE_URL repository secret for PostgreSQL backups."
+                exit 1
+              fi
+              ;;
+            sqlite)
+              if [[ -z "$AGENTGUARD_DB_PATH" || ! -f "$AGENTGUARD_DB_PATH" ]]; then
+                echo "::error::SQLite backup requires AGENTGUARD_DB_PATH pointing to an existing database file on this runner. Hosted runners are ephemeral; use PostgreSQL for a remote production database."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Set AGENTGUARD_DB_TYPE explicitly to 'postgres' or 'sqlite'; no implicit engine fallback is allowed."
+              exit 1
+              ;;
+          esac
+          if [[ -z "$BACKUP_AGE_RECIPIENT" ]]; then
+            echo "::error::Set BACKUP_AGE_RECIPIENT to the age public recipient before creating backups."
+            exit 1
+          fi
+          echo "Backup configuration validated for $AGENTGUARD_DB_TYPE."
+
+      - name: Create database backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AGENTGUARD_DB_TYPE: ${{ secrets.AGENTGUARD_DB_TYPE }}
+          AGENTGUARD_DB_PATH: ${{ secrets.AGENTGUARD_DB_PATH }}
+          KEEP_COUNT: ${{ inputs.keep || '30' }}
+        run: python scripts/backup_db.py --dir backups --keep "$KEEP_COUNT"
 
       - name: Encrypt backups before artifact upload
         env:
@@ -69,10 +100,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$BACKUP_AGE_RECIPIENT" ]]; then
-            echo "::error::Configure the BACKUP_AGE_RECIPIENT repository secret before running database backups."
-            exit 1
-          fi
           shopt -s nullglob
           backup_files=(backups/agentguard_*)
           if (( ${#backup_files[@]} == 0 )); then
