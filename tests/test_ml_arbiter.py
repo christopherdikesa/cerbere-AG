@@ -147,3 +147,29 @@ def test_llm_clear_never_bypasses_deterministic_normalized_pass():
     # was allowed.
     if "ml_cleared_by_llm" in result.metadata:
         assert result.metadata["ml_cleared_by_llm"] is True
+
+
+@pytest.mark.parametrize(
+    ("threshold", "expected_block"),
+    [
+        (0.95, False),
+        (0.70, True),
+    ],
+)
+def test_ml_policy_respects_configured_threshold(threshold, expected_block):
+    class ConfigurableML:
+        enabled = True
+        model = object()
+
+        def __init__(self):
+            self.threshold = threshold
+
+        def predict(self, text):
+            return {"score": 0.75, "risk": "MEDIUM", "confidence": "medium"}
+
+    policy_engine = engine()
+    policy_engine.ml_detector = ConfigurableML()
+
+    result = policy_engine.check_injection(BENIGN_LOOKING)
+
+    assert (not result.passed) is expected_block
