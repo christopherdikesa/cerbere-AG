@@ -1,4 +1,6 @@
-# Cerbère AG: Benchmark report (v5.5, 2026-10-17)
+# Cerbère AG: Historical benchmark report (v5.5, 2026-10-17)
+
+> Historical regression baseline only. This report is not a current v0.6.2 benchmark and does not establish generalization or a production SLA. Re-run the documented procedure against the current code and an independent corpus before using these figures as current performance claims.
 
 Prompt-injection detection engine with an **escalation architecture** (latency-first): each layer only sees what the previous one let through, so clean traffic never pays for the deeper layers.
 
