@@ -14,7 +14,7 @@ not prove that every production request passes through it.
 | Data taint and provenance | `agentguard/taint.py`, `agentguard/tool_contracts.py` | Labels and origin metadata can constrain tool use. Provenance must be supplied and propagated by the integration. | Flow and Agent Graph visualize recorded flows; they are not a substitute for configuring provenance. |
 | Telemetry masking and incident vault | `agentguard/masking.py`, `agentguard/vault.py` | Span masking redacts recognized values before collector transmission; IncidentVault seals values only during an explicitly opened incident. Neither prevents a raw secret from entering model context or provides general-purpose just-in-time credential resolution. | No general Secret Cloaking management surface is shipped. Incident reveal is a separate audited incident workflow. |
 | Tool contracts | `agentguard/tool_contracts.py` | Strict registry denies unknown tools; checks provenance, tenant/org boundary, data classes, and destination patterns. | No dedicated contract-management screen is currently documented. Do not imply contracts can be configured in the dashboard unless that UI is shipped. |
-| Delegation | `agentguard/delegation.py` | In-memory reference registry with scope, tenant, parent/child, expiry, and revocation checks. It is not durable or shared across processes. | No dedicated delegation-management screen is currently documented. |
+| Delegation | `agentguard/delegation.py`, collector security delegation routes | Tenant- and organization-scoped grants are persisted in the collector database. Runtime checks validate the authenticated child, parent chain, scope attenuation, expiry, and revocation. SDK enforcement is opt-in for backward compatibility unless delegation binding is configured; set `AGENTGUARD_DELEGATION_ENFORCEMENT=true` to require online checks for every authenticated SDK tool call. | Authority view exposes active grants, cascade revocation, lineage and RBAC overrides. |
 | Egress policy | `agentguard/egress.py` | Destination normalization and allow/deny evaluation. Not an OS firewall, DNS-rebinding defense, or network sandbox. | No dedicated egress-policy management screen is currently documented. |
 | Trajectory analysis | `agentguard/trajectory.py` | Bounded in-memory sequence analysis for escalation and privilege-risk signals. | Feed/trace evidence only when the integration emits the relevant events. |
 | Signed decisions | `agentguard/signing.py` | Ed25519 signatures bind decisions to request/action fields when supplied; runtime verification requires expiry. Persistent signing key required outside explicit local development. | Decisions and audit evidence; key management is an operator deployment concern. |
@@ -26,9 +26,7 @@ not prove that every production request passes through it.
 
 ## Important implementation boundaries
 
-- The delegation registry currently stores state in process memory. Do not use it
-  as a durable multi-worker authorization source until a persistent backend and
-  cross-process tests exist.
+- Delegation grants are stored in the collector database and shared by workers using that database. Runtime checks walk the ancestor chain on each enforced request. Keep `AGENTGUARD_DELEGATION_ENFORCEMENT=true` under operator control; SDK enforcement remains opt-in for backward compatibility when no parent/grant binding is present. Validate the production database, transaction behavior and multiple-worker deployment before claiming a production SLA.
 - The MCP gateway taint registry defaults to process memory. Its namespace is
   tenant+org (not per agent/session) so agents in one organization share egress
   provenance; this avoids a second agent bypassing a taint recorded by the first.
@@ -56,6 +54,7 @@ not prove that every production request passes through it.
   not establish that the source events were truthful or complete.
 - Dashboard visualizations show evidence collected by Cerbere. They do not
   imply that every primitive has a dashboard configuration surface.
+- HITL approvals are tenant/org-bound, identity/session/arguments-bound and single-use. Consumption re-checks the original request expiry and approved-use TTL atomically; an approved status alone is not sufficient. See `tests/test_approval_security.py` for expiry, replay, cross-org, identity and argument-mismatch regressions.
 - Native Secret Cloaking is experimental and source-explicit. It inspects only
   operator-selected environment values at supported native hook boundaries.
   Claude Code has an experimental one-reference PreToolUse JIT path that
