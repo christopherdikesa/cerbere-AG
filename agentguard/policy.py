@@ -602,7 +602,7 @@ class PolicyEngine:
 
         weak_hit = bool(PolicyEngine._WEAK_PATTERNS.search(text))
 
-        if ml_score >= 0.60 or (weak_hit and ml_score >= threshold):
+        if ml_score >= threshold:
             meta = {
                 "layer": "ml",
                 "ml_score": ml_score,
