@@ -73,3 +73,13 @@ def test_predict_batch_uses_bounded_cache_and_dual_pass(monkeypatch):
     # The normal single-item API must reuse the batch-populated cache.
     assert detector.predict("attack") == predictions[1]
     assert len(calls) == 2
+
+
+def test_validate_labels_accepts_legit_as_benign():
+    detector = MLDetector.__new__(MLDetector)
+
+    labels = detector._validate_labels({0: "legit", 1: "injection"})
+
+    assert labels["benign_label_id"] == 0
+    assert labels["attack_label_id"] == 1
+    assert labels["id2label"] == {0: "legit", 1: "injection"}

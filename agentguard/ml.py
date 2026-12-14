@@ -344,6 +344,7 @@ class MLDetector:
         benign_labels = {
             "safe",
             "benign",
+            "legit",
             "no_injection",
             "clean",
             "normal",
