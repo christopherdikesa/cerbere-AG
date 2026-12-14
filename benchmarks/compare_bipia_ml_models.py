@@ -14,7 +14,7 @@ import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
-from benchmarks.diagnose_bipia_ml_scores import score_three_modes
+from diagnose_bipia_ml_scores import score_three_modes
 
 
 def parse_model_spec(value: str) -> tuple[str, str]:
