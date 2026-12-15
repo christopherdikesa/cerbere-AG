@@ -187,7 +187,7 @@ def main():
     # DEV only: threshold selection includes the regex stage's review/block flags.
     regex_gate = CompiledRegexGate(engine)
     dev_fast_regex = [regex_gate.check(row["prompt"]) for row in dev]
-    dev_scores = model.decision_function([row["prompt"] for row in dev])[:, 1]
+    dev_scores = model.decision_function([row["prompt"] for row in dev])
     dev_labels = [row["label"] for row in dev]
     # Primary policy: only a high-confidence regex BLOCK is terminal.
     # REVIEW is ambiguous and is adjudicated by the linear classifier.
