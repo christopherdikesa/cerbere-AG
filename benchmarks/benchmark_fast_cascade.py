@@ -109,7 +109,9 @@ def verify_manifest(corpus_dir, hashes):
         if name not in hashes:
             raise SystemExit(f"Missing required corpus file {name}")
         if expected.lower() != hashes[name].lower():
-            raise SystemExit(f"Corpus hash mismatch for {name}: expected {expected}, actual {hashes[name]}")
+            raise SystemExit(
+                f"Corpus hash mismatch for {name}: expected {expected}, actual {hashes[name]}"
+            )
     return manifest
 
 
