@@ -276,57 +276,11 @@ def needs_rehash(stored: str) -> bool:
     return not stored.startswith(f"{_HASH_ALGO_ARGON2}$")
 
 
-# ═══════════════════════════════════════════════════════════════
-# PERMISSIONS MATRIX
-# ═══════════════════════════════════════════════════════════════
-
-# Permissions par rôle (ce que chaque rôle peut faire)
-PERMISSIONS = {
-    Role.ADMIN: {
-        "org:create",
-        "org:delete",
-        "user:create",
-        "user:delete",
-        "user:assign_role",
-        "agent:create",
-        "agent:delete",
-        "agent:revoke",
-        "traces:view_all",
-        "audit:view",
-        "audit:verify",
-        "settings:edit",
-        "billing:view",
-        "delegations:read",
-        "delegations:manage",
-        "lineage:read",
-        "rbac:manage",
-    },
-    Role.DEVELOPER: {
-        "agent:create",
-        "agent:revoke",  # ses propres agents
-        "traces:view_own_org",
-        "audit:view",
-        "dashboard:view",
-        "delegations:read",
-        "delegations:manage",
-        "lineage:read",
-    },
-    Role.AUDITOR: {
-        "traces:view_own_org",
-        "audit:view",
-        "audit:verify",
-        "dashboard:view",
-        "delegations:read",
-        "lineage:read",
-    },
-    Role.VIEWER: {
-        "dashboard:view",
-    },
-    # Agent credentials authenticate execution, not administration.
-    Role.AGENT: set(),
-}
-
-
 def role_has_permission(role: Role, permission: str) -> bool:
-    """Vérifie si un rôle a une permission spécifique."""
-    return permission in PERMISSIONS.get(role, set())
+    """Delegate permission decisions to the canonical authorization kernel."""
+    try:
+        from collector.authz import role_has_permission as kernel_has_permission
+    except ImportError:
+        # Fail closed when the authorization kernel is unavailable.
+        return False
+    return kernel_has_permission(role, permission)
