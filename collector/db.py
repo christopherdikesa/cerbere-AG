@@ -19,7 +19,6 @@ logger = structlog.get_logger("agentguard.db")
 _PG_POOL = None
 _PG_POOL_LOCK = threading.Lock()
 
-
 def _get_pg_pool():
     global _PG_POOL
     if _PG_POOL is None:
@@ -48,7 +47,6 @@ def _get_pg_pool():
                     max_size=int(os.environ.get("AGENTGUARD_DB_POOL_MAX", "5")),
                 )
     return _PG_POOL
-
 
 class _PooledConnProxy:
     __slots__ = ("_conn", "_pool", "_returned")
@@ -93,26 +91,21 @@ class _PooledConnProxy:
         self.close()
         return False
 
-
 # ═══════════════════════════════════════════════════════════════
 # CONFIG + CONNECTION HELPERS
 # ═══════════════════════════════════════════════════════════════
-
 
 def _get_db_config() -> tuple[str, str]:
     db_type = os.environ.get("AGENTGUARD_DB_TYPE", "sqlite")
     database_url = os.environ.get("DATABASE_URL", "")
     return db_type, database_url
 
-
 def _get_db_path() -> str:
     return os.environ.get("AGENTGUARD_DB_PATH", "/tmp/agentguard.db")
-
 
 def is_postgres() -> bool:
     db_type, _ = _get_db_config()
     return db_type == "postgres"
-
 
 def get_pg_conn():
     global _PG_POOL
@@ -147,42 +140,33 @@ def get_pg_conn():
 
     return _PooledConnProxy(conn, pool)
 
-
 def get_sqlite_conn():
     conn = sqlite3.connect(_get_db_path())
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
-
 
 def get_conn():
     if is_postgres():
         return get_pg_conn()
     return get_sqlite_conn()
 
-
 def get_db():
     return get_conn()
 
-
 DB_SQLITE_PATH = "/tmp/agentguard.db"
-
 
 # ═══════════════════════════════════════════════════════════════
 # SQL HELPERS
 # ═══════════════════════════════════════════════════════════════
 
-
 def sql_true() -> str:
     return "TRUE" if is_postgres() else "1"
-
 
 def sql_false() -> str:
     return "FALSE" if is_postgres() else "0"
 
-
 def sql_placeholder() -> str:
     return "%s" if is_postgres() else "?"
-
 
 # ═══════════════════════════════════════════════════════════════
 # PII + SECRETS REDACTION
@@ -237,7 +221,6 @@ _GENERIC_SECRET_RE = re.compile(
     re.IGNORECASE,
 )
 
-
 def _redact_string(text: str) -> str:
     text = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
     text = _SSN_RE.sub("[REDACTED_SSN]", text)
@@ -266,7 +249,6 @@ def _redact_string(text: str) -> str:
     text = _GENERIC_SECRET_RE.sub("[REDACTED_GENERIC_SECRET]", text)
     return text
 
-
 def redact_pii(data: Any) -> Any:
     if data is None:
         return None
@@ -279,11 +261,9 @@ def redact_pii(data: Any) -> Any:
         return tuple(redacted) if isinstance(data, tuple) else redacted
     return data
 
-
 # ═══════════════════════════════════════════════════════════════
 # API KEYS MIGRATION & INITIALIZATION
 # ═══════════════════════════════════════════════════════════════
-
 
 def _migrate_api_keys_table():
     if is_postgres():
@@ -434,17 +414,14 @@ def _migrate_api_keys_table():
         finally:
             conn.close()
 
-
 # ═══════════════════════════════════════════════════════════════
 # DB INITIALIZATION
 # ═══════════════════════════════════════════════════════════════
-
 
 def _repair_legacy_approval_table(cur, conn, postgres):
     from collector.db_schema import _repair_legacy_approval_table as repair
 
     return repair(cur, conn, postgres)
-
 
 def init_db():
     """Initialize the database schema (implementation lives in db_schema)."""
@@ -452,13 +429,11 @@ def init_db():
 
     return initialize()
 
-
 def init_identity_tables():
     """Initialize identity tables (implementation lives in db_schema)."""
     from collector.db_schema import init_identity_tables as initialize
 
     return initialize()
-
 
 def resolve_agent_identity(api_key: str) -> dict | None:
     if not api_key or not api_key.startswith("ag_"):
@@ -525,15 +500,12 @@ def resolve_agent_identity(api_key: str) -> dict | None:
         )
         return None
 
-
 def _hash_key(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
-
 
 # ═══════════════════════════════════════════════════════════════
 # DATABASE ROW UTILITIES
 # ═══════════════════════════════════════════════════════════════
-
 
 def dict_from_row(row, cursor=None) -> dict:
     if row is None:
@@ -550,7 +522,6 @@ def dict_from_row(row, cursor=None) -> dict:
         return row
     return row
 
-
 # ═══════════════════════════════════════════════════════════════
 # POSTGRES / PSYCOPG COMPATIBILITY
 # ═══════════════════════════════════════════════════════════════
@@ -562,7 +533,6 @@ except ImportError:
         import psycopg as psycopg2  # type: ignore
     except ImportError:
         psycopg2 = None  # type: ignore
-
 
 # ═══════════════════════════════════════════════════════════════
 # EXPORTS
