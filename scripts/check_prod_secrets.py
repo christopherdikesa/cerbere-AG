@@ -76,7 +76,7 @@ def static_checks() -> int:
             is not None,
         )
 
-    ignored = set(line.strip() for line in gitignore.splitlines())
+    ignored = {line.strip() for line in gitignore.splitlines()}
     verify("Git ignores local .env files", ".env" in ignored and "*.env" in ignored)
 
     print(f"\n{len(failures)} production configuration check(s) failed.")
