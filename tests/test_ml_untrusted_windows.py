@@ -136,3 +136,11 @@ def test_bakeoff_rejects_identical_models():
         assert_distinct_models(
             [{"model": "a", "pair_scores": pair}, {"model": "b", "pair_scores": pair}]
         )
+
+
+def test_single_window_cap_keeps_the_document_tail():
+    words = " ".join(f"w{i}" for i in range(200))
+    detector = _detector(window_tokens=20, window_overlap=0, max_windows=1)
+    windows = detector._split_windows(words)
+    assert len(windows) == 1
+    assert windows[0].endswith("w199")
