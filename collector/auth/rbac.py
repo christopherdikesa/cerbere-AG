@@ -16,40 +16,27 @@ def authorize_resource_access(
     target_org_id: str | None = None,
     allow_cross_org: bool = False,
 ) -> bool:
+    """Compatibility wrapper; all scope decisions go through collector.authz."""
     try:
-        from agentguard.identity import (
-            IdentityType,
-            Role,
-        )
-    except ImportError:
+        from collector.authz import Action, authorize
+
+        identity = resolve_full_identity()
+        if not identity:
+            return False
+
+        if target_org_id is None:
+            action = Action.TENANT_READ
+            resource = {"tenant_id": target_tenant_id}
+        else:
+            action = Action.ORG_READ
+            resource = {"tenant_id": target_tenant_id}
+            if not allow_cross_org:
+                resource["org_id"] = target_org_id
+
+        return authorize(actor=identity, action=action, resource=resource)
+    except Exception:
+        logger.exception("authz_resource_check_failed")
         return False
-
-    identity = resolve_full_identity()
-
-    if not identity:
-        return False
-
-    if identity.identity_type == IdentityType.SYSTEM:
-        return True
-
-    if identity.tenant_id != target_tenant_id:
-        logger.warning(
-            "authz_denied_cross_tenant",
-            actor_tenant=identity.tenant_id,
-            target_tenant=target_tenant_id,
-        )
-        return False
-
-    if target_org_id is None:
-        return identity.role == Role.ADMIN
-
-    if identity.role == Role.ADMIN:
-        return True
-
-    if not allow_cross_org:
-        return identity.org_id == target_org_id
-
-    return True
 
 
 def require_role(*required_roles: str):
