@@ -3,7 +3,8 @@
 import importlib.util
 
 from agentguard.identity import Role, role_has_permission
-from collector.authz import Action, role_has_permission as kernel_has_permission
+from collector.authz import Action
+from collector.authz import role_has_permission as kernel_has_permission
 
 
 def test_legacy_authorization_policy_module_is_removed():
