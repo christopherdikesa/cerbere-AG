@@ -122,3 +122,27 @@ hard-negative subset, and its labels may be noisy. Treat the result as a small
 independent transfer check, not as a representative production benchmark or a
 security guarantee. Report the full confidence intervals and do not claim
 universal precision or sub-millisecond performance from this dataset alone.
+
+### First independent result (2026-12-15)
+
+The frozen Deepset test split was evaluated after fitting on the internal training
+split and selecting the threshold on the internal development split. There was
+zero normalized-text overlap between the internal and external sets.
+
+| Metric | External result |
+|---|---:|
+| Samples | 116 (60 attack, 56 benign) |
+| Cascade recall | 41.7% (25/60) |
+| Cascade false-positive rate | 37.5% (21/56) |
+| Cascade precision | 54.3% |
+| Precision at 1% assumed attack prevalence | 1.11% |
+| Cascade latency p50 | 0.93 ms |
+| Cascade latency p95 | 2.12 ms |
+| Cascade latency p99 | 2.92 ms |
+
+The model's internal development threshold achieved 0% FPR and 100% recall on
+the dev fold, but transferred poorly to the external set. This is evidence of
+distribution shift/overfitting, not evidence that the 5% FPR target is met.
+The current prototype fails the external 5% FPR target and must not be described
+as a high-precision production detector. The sub-millisecond result applies to
+p50 only; p95 and p99 exceed 1 ms.
