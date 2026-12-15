@@ -299,7 +299,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CERBERE_PRODUCTION_URL: ${{ vars.CERBERE_PRODUCTION_URL || 'https://agentguard-aqal.onrender.com' }}
+      CERBERE_PRODUCTION_URL: ${{ vars.CERBERE_PRODUCTION_URL || 'https://agentguard-collector.onrender.com' }}
 
     steps:
       - name: Checkout code
