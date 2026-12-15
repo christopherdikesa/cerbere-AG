@@ -11,7 +11,9 @@ This experiment measures three paths:
    de-obfuscation variants to isolate the fast path. A hard BLOCK short-circuits.
 3. **Stage 1 — linear classifier:** character 2–5-gram hashing plus a small,
    explicit set of structural features, classified by an SGD logistic model.
-   It runs only when experimental Stage 0 did not already block.
+   It runs when Stage 0 did not hard-block. A regex REVIEW is treated as
+   ambiguous and adjudicated by the linear classifier, not automatically
+   counted as a detection.
 
 The report compares the full production baseline with the single-pass regex
 and regex-plus-linear cascade. The fast regex gate is not yet a production
@@ -54,8 +56,10 @@ python benchmarks/benchmark_fast_cascade.py \
   folds. Texts that are identical after Unicode NFKC, case-folding and
   whitespace normalization are grouped and cannot cross splits.
 - The classifier is fit only on train.
-- The threshold is selected only on development, maximizing recall subject to
-  the combined regex + linear FPR target.
+- The primary threshold is selected only on development, maximizing recall
+  subject to the regex-BLOCK + linear FPR target. Regex REVIEW is adjudicated
+  by the classifier. A conservative OR-policy (all regex flags remain positive)
+  is also reported for comparison.
 - Test is evaluated once after fitting and threshold selection. Test metrics do
   not feed back into model or threshold selection.
 - If the regex stage alone exceeds the development FPR budget, the report marks
@@ -64,9 +68,10 @@ python benchmarks/benchmark_fast_cascade.py \
 ## Metrics
 
 The JSON report includes confusion matrices, precision, recall, F1, FPR,
-Wilson 95% intervals, hard-negative and ordinary-benign FPR, precision
-projected at 1% attack prevalence, and warm single-request p50/p95/p99 latency
-for regex, linear inference and the combined cascade. It also records the
+Wilson 95% intervals, hard-negative and ordinary-benign FPR (with intervals),
+precision projected at 1% attack prevalence, false-positive/false-negative
+examples, and warm single-request p50/p95/p99 latency for the production path,
+single-pass regex, linear inference and the cascade. It also records the
 linear-stage invocation rate and environment metadata.
 
 precision_at_1pct_attack_prevalence is a Bayes-rule scenario calculation,
