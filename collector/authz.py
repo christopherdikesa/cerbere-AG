@@ -64,8 +64,13 @@ class Action(str, Enum):
     # Data-level
     TRACES_READ = "traces:read"
     TRACES_WRITE = "traces:write"
+    TRACES_VIEW_ALL = "traces:view_all"
+    TRACES_VIEW_OWN_ORG = "traces:view_own_org"
     METRICS_READ = "metrics:read"
     AUDIT_READ = "audit:read"
+    AUDIT_VIEW = "audit:view"
+    AUDIT_VERIFY = "audit:verify"
+    DASHBOARD_READ = "dashboard:view"
 
     # Settings
     SETTINGS_EDIT = "settings:edit"
@@ -117,8 +122,11 @@ def _get_role_permissions():
             Action.AGENT_READ,
             Action.TRACES_READ,
             Action.TRACES_WRITE,
+            Action.TRACES_VIEW_ALL,
             Action.METRICS_READ,
             Action.AUDIT_READ,
+            Action.AUDIT_VIEW,
+            Action.AUDIT_VERIFY,
             Action.SETTINGS_EDIT,
             Action.BILLING_VIEW,
             Action.APIKEY_CREATE,
@@ -138,7 +146,10 @@ def _get_role_permissions():
             Action.AGENT_READ,
             Action.TRACES_READ,
             Action.TRACES_WRITE,
+            Action.TRACES_VIEW_OWN_ORG,
             Action.METRICS_READ,
+            Action.AUDIT_VIEW,
+            Action.DASHBOARD_READ,
             Action.DELEGATIONS_READ,
             Action.DELEGATIONS_MANAGE,
             Action.LINEAGE_READ,
@@ -150,8 +161,12 @@ def _get_role_permissions():
             Action.AGENT_LIST,
             Action.AGENT_READ,
             Action.TRACES_READ,
+            Action.TRACES_VIEW_OWN_ORG,
             Action.METRICS_READ,
             Action.AUDIT_READ,
+            Action.AUDIT_VIEW,
+            Action.AUDIT_VERIFY,
+            Action.DASHBOARD_READ,
             Action.DELEGATIONS_READ,
             Action.LINEAGE_READ,
         },
@@ -161,11 +176,21 @@ def _get_role_permissions():
             Action.AGENT_LIST,
             Action.AGENT_READ,
             Action.METRICS_READ,
+            Action.DASHBOARD_READ,
         },
         # Agent credentials are principals for runtime execution only.
         # Administrative and dashboard permissions require a human role.
         Role.AGENT: set(),
     }
+
+
+def role_has_permission(role, permission: str) -> bool:
+    """Check a legacy permission name against the canonical Action matrix."""
+    try:
+        action = Action(permission)
+    except (TypeError, ValueError):
+        return False
+    return action in _get_role_permissions().get(role, set())
 
 
 # ═══════════════════════════════════════════════════════════════
