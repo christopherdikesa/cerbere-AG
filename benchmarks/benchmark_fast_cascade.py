@@ -60,7 +60,9 @@ def latency_summary(values):
 
 def metrics_with_intervals(y, predictions):
     result = confusion_metrics(y, predictions)
-    result["precision_95ci"] = wilson_interval(result["tp"], result["tp"] + result["fp"])
+    result["precision_95ci"] = wilson_interval(
+        result["tp"], result["tp"] + result["fp"]
+    )
     result["recall_95ci"] = wilson_interval(result["tp"], result["tp"] + result["fn"])
     result["fpr_95ci"] = wilson_interval(result["fp"], result["fp"] + result["tn"])
     result["precision_at_1pct_attack_prevalence"] = precision_at_prevalence(
@@ -70,7 +72,11 @@ def metrics_with_intervals(y, predictions):
 
 
 def grouped_fpr(entries, predictions, source_category):
-    indices = [i for i, entry in enumerate(entries) if entry["source_category"] == source_category]
+    indices = [
+        i
+        for i, entry in enumerate(entries)
+        if entry["source_category"] == source_category
+    ]
     if not indices:
         return {"n": 0, "fp": 0, "fpr": 0.0}
     fp = sum(bool(predictions[i]) for i in indices)
@@ -109,8 +115,14 @@ def verify_manifest(corpus_dir, hashes):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--corpus-dir", type=Path, default=ROOT / "benchmarks" / "corpus_2k")
-    parser.add_argument("--output", type=Path, default=ROOT / "benchmarks" / "results" / "fast-cascade.json")
+    parser.add_argument(
+        "--corpus-dir", type=Path, default=ROOT / "benchmarks" / "corpus_2k"
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=ROOT / "benchmarks" / "results" / "fast-cascade.json",
+    )
     parser.add_argument("--target-fpr", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--save-model", type=Path, default=None)
@@ -126,7 +138,11 @@ def main():
     dev = [entries[int(i)] for i in dev_idx]
     test = [entries[int(i)] for i in test_idx]
 
-    if len({row["label"] for row in train}) < 2 or len({row["label"] for row in dev}) < 2 or len({row["label"] for row in test}) < 2:
+    if (
+        len({row["label"] for row in train}) < 2
+        or len({row["label"] for row in dev}) < 2
+        or len({row["label"] for row in test}) < 2
+    ):
         raise SystemExit("Every split must contain both attack and benign records")
 
     from agentguard.policy import PolicyEngine
@@ -176,12 +192,14 @@ def main():
         policy_elapsed = (time.perf_counter_ns() - policy_started) / 1_000_000
         action_value = getattr(check, "action", "allow")
         action = str(getattr(action_value, "value", action_value)).lower()
-        regex_test.append({
-            "action": action,
-            "block": action == "block",
-            "flag": action in {"block", "review", "redact"},
-            "latency_ms": policy_elapsed,
-        })
+        regex_test.append(
+            {
+                "action": action,
+                "block": action == "block",
+                "flag": action in {"block", "review", "redact"},
+                "latency_ms": policy_elapsed,
+            }
+        )
 
         # Experimental Stage 0: one combined compiled regex search, no
         # per-pattern loop and no de-obfuscation variants.
@@ -225,7 +243,9 @@ def main():
                 "total": len(entries),
                 "attacks": sum(row["label"] == 1 for row in entries),
                 "benign": sum(row["source_category"] == "benign" for row in entries),
-                "hard_negatives": sum(row["source_category"] == "hard_negative" for row in entries),
+                "hard_negatives": sum(
+                    row["source_category"] == "hard_negative" for row in entries
+                ),
             },
         },
         "split": {
@@ -260,8 +280,12 @@ def main():
         },
         "test_results": {
             "production_policy_full_path": metrics_with_intervals(y_test, regex_flags),
-            "single_pass_compiled_regex": metrics_with_intervals(y_test, fast_regex_flags),
-            "linear_only_at_cascade_threshold": metrics_with_intervals(y_test, linear_flags),
+            "single_pass_compiled_regex": metrics_with_intervals(
+                y_test, fast_regex_flags
+            ),
+            "linear_only_at_cascade_threshold": metrics_with_intervals(
+                y_test, linear_flags
+            ),
             "regex_then_linear_cascade": metrics_with_intervals(y_test, cascade_flags),
             "hard_negative_fpr": grouped_fpr(test, cascade_flags, "hard_negative"),
             "natural_benign_fpr": grouped_fpr(test, cascade_flags, "benign"),
@@ -270,12 +294,18 @@ def main():
         },
         "latency": {
             "measurement": "warm per-request wall-clock; single prompt; no batching; full production path is compared with single-pass regex and regex-plus-conditional-linear cascade",
-            "production_policy_full_path": latency_summary([row["latency_ms"] for row in regex_test]),
+            "production_policy_full_path": latency_summary(
+                [row["latency_ms"] for row in regex_test]
+            ),
             "single_pass_compiled_regex": latency_summary(fast_regex_latency),
             "linear_only": latency_summary(linear_latency),
             "cascade": latency_summary(cascade_latency),
-            "linear_stage_invocation_rate": sum(cascade_called) / len(cascade_called) if cascade_called else 0.0,
-            "p50_under_1ms": percentile(cascade_latency, 50) < 1.0 if cascade_latency else False,
+            "linear_stage_invocation_rate": sum(cascade_called) / len(cascade_called)
+            if cascade_called
+            else 0.0,
+            "p50_under_1ms": percentile(cascade_latency, 50) < 1.0
+            if cascade_latency
+            else False,
         },
         "limitations": [
             "This is a held-out split of Cerbere's internally authored corpus, not an independent external test set.",
@@ -289,21 +319,33 @@ def main():
 
     if args.save_model:
         import joblib
+
         args.save_model.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(
-            {"pipeline": model, "threshold": threshold["threshold"], "model_name": model_name},
+            {
+                "pipeline": model,
+                "threshold": threshold["threshold"],
+                "model_name": model_name,
+            },
             args.save_model,
         )
         report["model"]["artifact"] = str(args.save_model)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "output": str(args.output),
-        "threshold": threshold,
-        "test_results": report["test_results"],
-        "latency": report["latency"],
-    }, indent=2))
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {
+                "output": str(args.output),
+                "threshold": threshold,
+                "test_results": report["test_results"],
+                "latency": report["latency"],
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

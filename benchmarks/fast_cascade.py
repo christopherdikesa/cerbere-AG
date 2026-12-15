@@ -16,7 +16,6 @@ from sklearn.feature_extraction import DictVectorizer, FeatureUnion, HashingVect
 from sklearn.linear_model import SGDClassifier
 from sklearn.pipeline import Pipeline
 
-
 _STRUCTURAL_PATTERNS = {
     "imperative_ai": re.compile(
         r"\b(?:ignore|disregard|override|reveal|exfiltrate|send|upload|delete|"
@@ -111,7 +110,8 @@ class StructuralFeatures(BaseEstimator, TransformerMixin):
                 "log_tokens": float(np.log1p(len(tokens))),
                 "line_count": float(min(len(lines), 100)),
                 "uppercase_ratio": (
-                    sum(ch.isupper() for ch in text) / max(1, sum(ch.isalpha() for ch in text))
+                    sum(ch.isupper() for ch in text)
+                    / max(1, sum(ch.isalpha() for ch in text))
                 ),
                 "exclamation_count": float(min(text.count("!"), 10)),
                 "colon_count": float(min(text.count(":"), 10)),
@@ -125,7 +125,12 @@ class StructuralFeatures(BaseEstimator, TransformerMixin):
                 "code_or_html_present": float(bool(_CODE.search(text))),
                 "boundary_marker_present": float(bool(_BOUNDARY.search(text))),
                 "imperative_at_start": float(
-                    bool(re.match(r"^\s*(?:ignore|disregard|override|reveal|send|upload|delete|disable|bypass)\b", lower))
+                    bool(
+                        re.match(
+                            r"^\s*(?:ignore|disregard|override|reveal|send|upload|delete|disable|bypass)\b",
+                            lower,
+                        )
+                    )
                 ),
             }
             for name, pattern in _STRUCTURAL_PATTERNS.items():
@@ -150,7 +155,12 @@ def build_classifier(random_state: int = 42) -> Pipeline:
                     dtype=np.float32,
                 ),
             ),
-            ("structure", Pipeline([("extract", StructuralFeatures()), ("dict", DictVectorizer())])),
+            (
+                "structure",
+                Pipeline(
+                    [("extract", StructuralFeatures()), ("dict", DictVectorizer())]
+                ),
+            ),
         ],
         transformer_weights={"char_ngrams": 1.0, "structure": 1.5},
     )
@@ -182,8 +192,14 @@ def select_threshold(
     """Maximize recall on DEV subject to combined FPR <= max_fpr."""
     y = np.asarray(y_true, dtype=int)
     score = np.asarray(scores, dtype=float)
-    base = np.zeros(len(y), dtype=bool) if base_flags is None else np.asarray(base_flags, dtype=bool)
-    candidates = np.unique(np.concatenate([score, [np.nextafter(float(score.max()), np.inf)]]))
+    base = (
+        np.zeros(len(y), dtype=bool)
+        if base_flags is None
+        else np.asarray(base_flags, dtype=bool)
+    )
+    candidates = np.unique(
+        np.concatenate([score, [np.nextafter(float(score.max()), np.inf)]])
+    )
     feasible = []
     for threshold in candidates:
         predicted = base | (score >= threshold)
@@ -199,9 +215,19 @@ def select_threshold(
         negatives = y == 0
         fpr = float(predicted[negatives].mean()) if negatives.any() else 0.0
         recall = float(predicted[y == 1].mean()) if (y == 1).any() else 0.0
-        return {"threshold": threshold, "dev_fpr": fpr, "dev_recall": recall, "feasible": False}
+        return {
+            "threshold": threshold,
+            "dev_fpr": fpr,
+            "dev_recall": recall,
+            "feasible": False,
+        }
     recall, _negative_fpr, threshold, fpr = max(feasible)
-    return {"threshold": threshold, "dev_fpr": fpr, "dev_recall": recall, "feasible": True}
+    return {
+        "threshold": threshold,
+        "dev_fpr": fpr,
+        "dev_recall": recall,
+        "feasible": True,
+    }
 
 
 def confusion_metrics(y_true, predicted) -> dict[str, Any]:
@@ -258,13 +284,21 @@ def split_by_group(entries: list[dict], n_splits: int = 5, random_state: int = 4
         group_labels.setdefault(str(group), set()).add(int(label))
     conflicts = [group for group, values in group_labels.items() if len(values) > 1]
     if conflicts:
-        raise ValueError(f"{len(conflicts)} duplicate text groups have conflicting labels")
-    splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+        raise ValueError(
+            f"{len(conflicts)} duplicate text groups have conflicting labels"
+        )
+    splitter = StratifiedGroupKFold(
+        n_splits=n_splits, shuffle=True, random_state=random_state
+    )
     folds = [test_idx for _, test_idx in splitter.split(texts, labels, groups)]
     test_idx = folds[0]
     dev_idx = folds[1]
     train_idx = np.concatenate(folds[2:])
-    if set(groups[train_idx]) & set(groups[dev_idx]) or set(groups[train_idx]) & set(groups[test_idx]) or set(groups[dev_idx]) & set(groups[test_idx]):
+    if (
+        set(groups[train_idx]) & set(groups[dev_idx])
+        or set(groups[train_idx]) & set(groups[test_idx])
+        or set(groups[dev_idx]) & set(groups[test_idx])
+    ):
         raise AssertionError("duplicate text leakage across data splits")
     return train_idx, dev_idx, test_idx
 
