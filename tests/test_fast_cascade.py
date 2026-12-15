@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("sklearn")
 
-from benchmarks.fast_cascade import (  # noqa: E402
+from benchmarks.fast_cascade import (
     CompiledRegexGate,
     StructuralFeatures,
     confusion_metrics,
