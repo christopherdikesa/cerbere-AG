@@ -10,7 +10,16 @@ from __future__ import annotations
 import json
 import sys
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, new_url):
+        return None
+
+
+_OPENER = build_opener(_NoRedirect)
 
 
 def request(base: str, path: str, *, method: str = "GET", headers=None, body=None):
@@ -22,7 +31,7 @@ def request(base: str, path: str, *, method: str = "GET", headers=None, body=Non
         method=method,
     )
     try:
-        with urlopen(req, timeout=10) as response:
+        with _OPENER.open(req, timeout=10) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
         return exc.code, dict(exc.headers), exc.read()
