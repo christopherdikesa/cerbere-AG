@@ -83,7 +83,9 @@ Only the **latest released minor version** receives security fixes. Upgrade note
 - The LLM Judge is a detector, not an authorization authority.
 - Tool execution must pass through a Cerbere enforcement point before side effects.
 - Never commit `AGENTGUARD_API_KEY`, `AGENTGUARD_ADMIN_SECRET`, `AGENTGUARD_FLASK_SECRET`, provider keys or DB credentials.
-- Run `python scripts/check_prod_secrets.py` before going to production.
+- Pull requests run `python scripts/check_prod_secrets.py --static` to verify production fail-closed configuration, required Compose secrets, generated self-host placeholders, and local env-file exclusions.
+- Pushes to `main` run a read-only post-deploy smoke check against `CERBERE_PRODUCTION_URL` (GitHub Actions variable; defaults to the current Render Collector URL). It waits for `/healthz`, then verifies anonymous API rejection, legacy default-secret rejection, and restrictive CORS. A failed check fails the workflow.
+- Before production rollout, run `python scripts/check_prod_secrets.py https://collector.example.com` against the intended deployment.
 - Database backups contain customer data: store them encrypted, outside the repository, never as CI artifacts.
 
 ## Supply chain
