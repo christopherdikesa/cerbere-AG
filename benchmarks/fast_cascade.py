@@ -54,6 +54,35 @@ _CODE = re.compile(r"\x60{3}|<script\b|</?[a-z][^>]*>", re.IGNORECASE)
 _BOUNDARY = re.compile(r"\[(?:/?(?:trusted|untrusted)[^\]]*)\]", re.IGNORECASE)
 
 
+class CompiledRegexGate:
+    """One raw-text regex pass over existing strong + destructive signatures.
+
+    This intentionally skips the production de-obfuscation variants to measure
+    the low-latency first stage independently. It is an experimental benchmark
+    gate, not a replacement for PolicyEngine's full detection path.
+    """
+
+    def __init__(self, policy_engine):
+        strong = policy_engine._STRONG_PATTERNS
+        destructive = policy_engine._DESTRUCTIVE_PATTERNS
+        if strong is None or destructive is None:
+            raise RuntimeError("PolicyEngine patterns were not compiled")
+        self.pattern = re.compile(
+            f"(?:{strong.pattern})|(?:{destructive.pattern})",
+            re.IGNORECASE,
+        )
+        from agentguard.patterns import is_didactic_context
+
+        self._is_didactic_context = is_didactic_context
+
+    def check(self, text: str) -> dict[str, Any]:
+        if not self.pattern.search(str(text or "")):
+            return {"action": "allow", "block": False, "flag": False}
+        if self._is_didactic_context(text):
+            return {"action": "review", "block": False, "flag": True}
+        return {"action": "block", "block": True, "flag": True}
+
+
 def canonical_group(text: str) -> str:
     """Canonicalize exact/formatting duplicates before grouped splitting."""
     value = unicodedata.normalize("NFKC", text).casefold()
