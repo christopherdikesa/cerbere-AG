@@ -11,6 +11,9 @@ on:
       - "benchmarks/benchmark_fast_cascade.py"
       - "benchmarks/corpus_2k/**"
       - "tests/test_fast_cascade.py"
+      - "tests/test_fast_cascade_external.py"
+      - "benchmarks/evaluate_fast_cascade_external.py"
+      - "benchmarks/external/deepset_test/**"
   workflow_dispatch:
 
 permissions:
@@ -43,7 +46,7 @@ jobs:
           python -m pip install -e ".[dev,eval]"
 
       - name: Test fast cascade components
-        run: python -m pytest tests/test_fast_cascade.py -v
+        run: python -m pytest tests/test_fast_cascade.py tests/test_fast_cascade_external.py -v
 
       - name: Run grouped train/dev/test experiment
         run: |
@@ -53,11 +56,29 @@ jobs:
             --seed 42 \
             --output benchmarks/results/fast-cascade.json
 
+      - name: Evaluate on independent frozen Deepset holdout
+        run: |
+          python benchmarks/evaluate_fast_cascade_external.py \
+            --internal-corpus-dir benchmarks/corpus_2k \
+            --external-corpus-dir benchmarks/external/deepset_test \
+            --target-fpr 0.05 \
+            --seed 42 \
+            --output benchmarks/results/fast-cascade-deepset-external.json
+
       - name: Upload experiment report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: fast-linear-cascade-report
           path: benchmarks/results/fast-cascade.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload independent external holdout report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-linear-cascade-external-report
+          path: benchmarks/results/fast-cascade-deepset-external.json
           if-no-files-found: error
           retention-days: 90
