@@ -291,3 +291,52 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  production-smoke:
+    name: Post-deploy production security smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CERBERE_PRODUCTION_URL: ${{ vars.CERBERE_PRODUCTION_URL || 'https://agentguard-aqal.onrender.com' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install smoke-test dependency
+        run: python -m pip install "requests>=2.31,<3"
+
+      - name: Wait for production deployment health
+        run: |
+          python - <<'PY'
+          import os
+          import time
+          import requests
+
+          base = os.environ["CERBERE_PRODUCTION_URL"].rstrip("/")
+          for attempt in range(40):
+              try:
+                  response = requests.get(f"{base}/healthz", timeout=10)
+                  payload = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+                  if response.status_code == 200 and payload.get("status") == "ok":
+                      print(f"Production healthy at {base}")
+                      break
+                  print(f"Attempt {attempt + 1}/40: HTTP {response.status_code}, payload={payload}")
+              except requests.RequestException as exc:
+                  print(f"Attempt {attempt + 1}/40: {exc}")
+              time.sleep(15)
+          else:
+              raise SystemExit("Production did not become healthy within 10 minutes")
+          PY
+
+      - name: Verify production security controls
+        run: python scripts/check_prod_secrets.py "$CERBERE_PRODUCTION_URL"
