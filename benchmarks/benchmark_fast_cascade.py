@@ -49,24 +49,6 @@ def percentile(values, p):
     return float(ordered[index])
 
 
-def timed_regex(engine, prompts):
-    records = []
-    for prompt in prompts:
-        started = time.perf_counter_ns()
-        result = engine.check_injection(prompt)
-        elapsed = (time.perf_counter_ns() - started) / 1_000_000
-        action = str(getattr(getattr(result, "action", "allow"), "value", getattr(result, "action", "allow"))).lower()
-        records.append(
-            {
-                "action": action,
-                "block": action == "block",
-                "flag": action in {"block", "review", "redact"},
-                "latency_ms": elapsed,
-            }
-        )
-    return records
-
-
 def latency_summary(values):
     return {
         "p50_ms": percentile(values, 50),
@@ -93,6 +75,19 @@ def grouped_fpr(entries, predictions, source_category):
         return {"n": 0, "fp": 0, "fpr": 0.0}
     fp = sum(bool(predictions[i]) for i in indices)
     return {"n": len(indices), "fp": int(fp), "fpr": fp / len(indices)}
+
+
+def grouped_metrics(entries, predictions, field):
+    groups = {}
+    for index, entry in enumerate(entries):
+        groups.setdefault(str(entry.get(field, "unknown")), []).append(index)
+    return {
+        name: confusion_metrics(
+            [entries[index]["label"] for index in indices],
+            [predictions[index] for index in indices],
+        )
+        for name, indices in sorted(groups.items())
+    }
 
 
 def verify_manifest(corpus_dir, hashes):
@@ -265,6 +260,8 @@ def main():
             "regex_then_linear_cascade": metrics_with_intervals(y_test, cascade_flags),
             "hard_negative_fpr": grouped_fpr(test, cascade_flags, "hard_negative"),
             "natural_benign_fpr": grouped_fpr(test, cascade_flags, "benign"),
+            "cascade_by_category": grouped_metrics(test, cascade_flags, "category"),
+            "cascade_by_language": grouped_metrics(test, cascade_flags, "lang"),
         },
         "latency": {
             "measurement": "warm per-request wall-clock; single prompt; no batching; full production path is compared with single-pass regex and regex-plus-conditional-linear cascade",
