@@ -166,6 +166,7 @@ def get_db():
 
 DB_SQLITE_PATH = "/tmp/agentguard.db"
 
+
 # ═══════════════════════════════════════════════════════════════
 # SQL HELPERS
 # ═══════════════════════════════════════════════════════════════
@@ -561,6 +562,7 @@ except ImportError:
         import psycopg as psycopg2  # type: ignore
     except ImportError:
         psycopg2 = None  # type: ignore
+
 
 # ═══════════════════════════════════════════════════════════════
 # EXPORTS
