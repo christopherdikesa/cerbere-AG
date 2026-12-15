@@ -191,6 +191,9 @@ jobs:
           git cat-file -e "$BASE_SHA^{commit}"
           git cat-file -e "$HEAD_SHA^{commit}"
 
+      - name: Validate production secret configuration
+        run: python scripts/check_prod_secrets.py --static
+
       - name: Run Gitleaks (secrets detection)
         uses: gitleaks/gitleaks-action@v2
         env:
