@@ -40,14 +40,6 @@ def test_group_split_never_separates_normalized_duplicate_text():
         ]
     )
     train, dev, test = split_by_group(entries, random_state=7)
-    groups = [
-        {entry["prompt"].strip().casefold().split()[-1] for entry in split}
-        for split in (
-            [entries[int(i)] for i in train],
-            [entries[int(i)] for i in dev],
-            [entries[int(i)] for i in test],
-        )
-    ]
     assert len(train) + len(dev) + len(test) == len(entries)
     from benchmarks.fast_cascade import group_id
 
