@@ -2,14 +2,20 @@
 
 ## Scope
 
-This experiment compares the current PolicyEngine regex path with a two-stage
-cascade:
+This experiment measures three paths:
 
-1. **Stage 0 — existing rules:** the current compiled strong/destructive rules
-   and their de-obfuscation path. A hard BLOCK short-circuits the cascade.
-2. **Stage 1 — linear classifier:** character 2–5-gram hashing plus a small,
+1. **Production baseline:** the current PolicyEngine decision path, including
+   de-obfuscation variants and didactic-context handling.
+2. **Experimental Stage 0:** one combined compiled regex search over existing
+   strong/destructive signatures on raw text. It deliberately skips
+   de-obfuscation variants to isolate the fast path. A hard BLOCK short-circuits.
+3. **Stage 1 — linear classifier:** character 2–5-gram hashing plus a small,
    explicit set of structural features, classified by an SGD logistic model.
-   It runs only when Stage 0 did not already block.
+   It runs only when experimental Stage 0 did not already block.
+
+The report compares the full production baseline with the single-pass regex
+and regex-plus-linear cascade. The fast regex gate is not yet a production
+replacement; it trades de-obfuscation coverage for fewer operations.
 
 The classifier is deliberately not wired into production PolicyEngine.
 Do not enable it in customer traffic based on this experiment alone. The
