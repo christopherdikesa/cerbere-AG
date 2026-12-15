@@ -25,6 +25,13 @@ Self-hosted. Framework-independent. Built for MCP and existing agent stacks.
 
 </div>
 
+> [!NOTE]
+> **Project status: Paused**
+>
+> Active development and new feature work on Cerbere AG are currently paused. This repository remains public as an archive of the work and ideas explored during the project. There is no active maintenance schedule or support commitment; issues and pull requests may not receive a response. The software is provided as-is, and the documented capabilities should be independently evaluated before use in any production or security-critical environment.
+>
+> This pause is intentional. The project may be revisited in the future, but there is no restart date or roadmap at this time.
+
 <p align="center">
   <a href="https://github.com/anthropics/claude-code"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-png/dark/claudecode-color.png"><img src="https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-png/light/claudecode-color.png" width="20" height="20" alt="Claude Code" title="Claude Code"></picture></a>&nbsp;&nbsp;
   <a href="https://github.com/openai/codex"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-png/dark/codex-color.png"><img src="https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-png/light/codex-color.png" width="20" height="20" alt="Codex CLI" title="Codex CLI"></picture></a>&nbsp;&nbsp;
