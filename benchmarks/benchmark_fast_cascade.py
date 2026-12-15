@@ -97,7 +97,12 @@ def verify_manifest(corpus_dir, hashes):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     declared = manifest.get("files", {})
     for name in ("attacks.json", "benign.json", "hard_negatives.json"):
-        if name in hashes and declared.get(name) != hashes[name]:
+        expected = declared.get(name)
+        if not expected:
+            raise SystemExit(f"Missing SHA-256 for required corpus file {name}")
+        if name not in hashes:
+            raise SystemExit(f"Missing required corpus file {name}")
+        if expected.lower() != hashes[name].lower():
             raise SystemExit(f"Corpus hash mismatch for {name}")
     return manifest
 
