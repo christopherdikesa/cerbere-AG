@@ -29,6 +29,7 @@ os.environ["AGENTGUARD_USE_TRIPLE_JUDGE"] = "false"
 os.environ["AGENTGUARD_DB_TYPE"] = "sqlite"
 
 from benchmarks.fast_cascade import (  # noqa: E402
+    CompiledRegexGate,
     build_classifier,
     confusion_metrics,
     corpus_hashes,
@@ -140,12 +141,13 @@ def main():
     train_ms = (time.perf_counter() - train_started) * 1000
 
     # DEV only: threshold selection includes the regex stage's review/block flags.
-    dev_regex = timed_regex(engine, [row["prompt"] for row in dev])
+    regex_gate = CompiledRegexGate(engine)
+    dev_fast_regex = [regex_gate.check(row["prompt"]) for row in dev]
     dev_scores = model.predict_proba([row["prompt"] for row in dev])[:, 1]
     threshold = select_threshold(
         [row["label"] for row in dev],
         dev_scores,
-        [row["flag"] for row in dev_regex],
+        [row["flag"] for row in dev_fast_regex],
         max_fpr=args.target_fpr,
     )
 
@@ -153,44 +155,58 @@ def main():
     warm_prompts = [row["prompt"] for row in test[: min(32, len(test))]]
     for prompt in warm_prompts:
         engine.check_injection(prompt)
+        regex_gate.check(prompt)
         model.predict_proba([prompt])
 
     test_prompts = [row["prompt"] for row in test]
     y_test = [row["label"] for row in test]
     regex_test = []
+    fast_regex_test = []
     linear_scores = []
+    fast_regex_latency = []
     linear_latency = []
     cascade_latency = []
     cascade_called = []
     cascade_flags = []
     for prompt in test_prompts:
-        regex_started = time.perf_counter_ns()
+        # Existing production path: strong/destructive patterns plus
+        # de-obfuscation variants and the normal policy decision flow.
+        policy_started = time.perf_counter_ns()
         check = engine.check_injection(prompt)
-        regex_elapsed = (time.perf_counter_ns() - regex_started) / 1_000_000
+        policy_elapsed = (time.perf_counter_ns() - policy_started) / 1_000_000
         action_value = getattr(check, "action", "allow")
         action = str(getattr(action_value, "value", action_value)).lower()
-        regex_record = {
+        regex_test.append({
             "action": action,
             "block": action == "block",
             "flag": action in {"block", "review", "redact"},
-            "latency_ms": regex_elapsed,
-        }
-        regex_test.append(regex_record)
+            "latency_ms": policy_elapsed,
+        })
+
+        # Experimental Stage 0: one combined compiled regex search, no
+        # per-pattern loop and no de-obfuscation variants.
+        fast_started = time.perf_counter_ns()
+        fast_record = regex_gate.check(prompt)
+        fast_elapsed = (time.perf_counter_ns() - fast_started) / 1_000_000
+        fast_record["latency_ms"] = fast_elapsed
+        fast_regex_test.append(fast_record)
+        fast_regex_latency.append(fast_elapsed)
 
         # Measure the linear-only baseline for every sample, including
-        # regex-blocked cases. The cascade latency excludes this inference
-        # when the regex stage already blocks.
+        # regex-blocked cases. Cascade latency excludes inference when the
+        # fast regex stage already blocks.
         ml_started = time.perf_counter_ns()
         score = float(model.predict_proba([prompt])[0, 1])
         ml_elapsed = (time.perf_counter_ns() - ml_started) / 1_000_000
-        called = not regex_record["block"]
+        called = not fast_record["block"]
         linear_scores.append(score)
         linear_latency.append(ml_elapsed)
         cascade_called.append(called)
-        cascade_latency.append(regex_elapsed + (ml_elapsed if called else 0.0))
-        cascade_flags.append(regex_record["flag"] or score >= threshold["threshold"])
+        cascade_latency.append(fast_elapsed + (ml_elapsed if called else 0.0))
+        cascade_flags.append(fast_record["flag"] or score >= threshold["threshold"])
 
     regex_flags = [row["flag"] for row in regex_test]
+    fast_regex_flags = [row["flag"] for row in fast_regex_test]
     linear_flags = [score >= threshold["threshold"] for score in linear_scores]
     cascade_flags = [bool(value) for value in cascade_flags]
     model_name = "SGDClassifier(log_loss) + char 2-5gram hashing + structural features"
@@ -243,15 +259,17 @@ def main():
             "regex_engine_init_ms": regex_init_ms,
         },
         "test_results": {
-            "regex_only": metrics_with_intervals(y_test, regex_flags),
+            "production_policy_full_path": metrics_with_intervals(y_test, regex_flags),
+            "single_pass_compiled_regex": metrics_with_intervals(y_test, fast_regex_flags),
             "linear_only_at_cascade_threshold": metrics_with_intervals(y_test, linear_flags),
             "regex_then_linear_cascade": metrics_with_intervals(y_test, cascade_flags),
             "hard_negative_fpr": grouped_fpr(test, cascade_flags, "hard_negative"),
             "natural_benign_fpr": grouped_fpr(test, cascade_flags, "benign"),
         },
         "latency": {
-            "measurement": "warm per-request wall-clock; single prompt; no batching; includes regex then conditional linear inference",
-            "regex_only": latency_summary([row["latency_ms"] for row in regex_test]),
+            "measurement": "warm per-request wall-clock; single prompt; no batching; full production path is compared with single-pass regex and regex-plus-conditional-linear cascade",
+            "production_policy_full_path": latency_summary([row["latency_ms"] for row in regex_test]),
+            "single_pass_compiled_regex": latency_summary(fast_regex_latency),
             "linear_only": latency_summary(linear_latency),
             "cascade": latency_summary(cascade_latency),
             "linear_stage_invocation_rate": sum(cascade_called) / len(cascade_called) if cascade_called else 0.0,
