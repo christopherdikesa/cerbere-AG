@@ -177,19 +177,17 @@ def main():
         }
         regex_test.append(regex_record)
 
-        if regex_record["block"]:
-            score = 0.0
-            ml_elapsed = 0.0
-            called = False
-        else:
-            ml_started = time.perf_counter_ns()
-            score = float(model.predict_proba([prompt])[0, 1])
-            ml_elapsed = (time.perf_counter_ns() - ml_started) / 1_000_000
-            called = True
+        # Measure the linear-only baseline for every sample, including
+        # regex-blocked cases. The cascade latency excludes this inference
+        # when the regex stage already blocks.
+        ml_started = time.perf_counter_ns()
+        score = float(model.predict_proba([prompt])[0, 1])
+        ml_elapsed = (time.perf_counter_ns() - ml_started) / 1_000_000
+        called = not regex_record["block"]
         linear_scores.append(score)
-        linear_latency.append(ml_elapsed if called else 0.0)
+        linear_latency.append(ml_elapsed)
         cascade_called.append(called)
-        cascade_latency.append(regex_elapsed + ml_elapsed)
+        cascade_latency.append(regex_elapsed + (ml_elapsed if called else 0.0))
         cascade_flags.append(regex_record["flag"] or score >= threshold["threshold"])
 
     regex_flags = [row["flag"] for row in regex_test]
