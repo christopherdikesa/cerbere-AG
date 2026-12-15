@@ -59,6 +59,25 @@ active layers, and ML model metadata.
 - Publish missed attacks and false positives, not only aggregate metrics.
 - Report the LLM Judge separately, including escalation rate and added latency.
 
+## Experimental fast linear cascade
+
+A benchmark-only experiment compares the existing regex policy path with a
+character n-gram + structural-feature linear classifier. It uses grouped
+train/dev/test splits, calibrates the combined FPR threshold on dev, and
+reports warm single-request p50/p95/p99. It does not change production
+PolicyEngine behavior.
+
+See [FAST_CASCADE_EXPERIMENT.md](FAST_CASCADE_EXPERIMENT.md) for scope,
+limitations, and reproducible commands. Install the eval extra, then run:
+
+```bash
+python -m pip install -e ".[dev,eval]"
+python benchmarks/benchmark_fast_cascade.py --target-fpr 0.05
+```
+
+The current internal corpus is a development corpus, not an independent
+external holdout. Do not use its results to make deployment accuracy claims.
+
 ## Deterministic security primitives
 
 ```bash
