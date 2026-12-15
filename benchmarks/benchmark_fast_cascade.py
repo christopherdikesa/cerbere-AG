@@ -187,7 +187,7 @@ def main():
     # DEV only: threshold selection includes the regex stage's review/block flags.
     regex_gate = CompiledRegexGate(engine)
     dev_fast_regex = [regex_gate.check(row["prompt"]) for row in dev]
-    dev_scores = model.predict_proba([row["prompt"] for row in dev])[:, 1]
+    dev_scores = model.decision_function([row["prompt"] for row in dev])[:, 1]
     dev_labels = [row["label"] for row in dev]
     # Primary policy: only a high-confidence regex BLOCK is terminal.
     # REVIEW is ambiguous and is adjudicated by the linear classifier.
@@ -210,7 +210,7 @@ def main():
     for prompt in warm_prompts:
         engine.check_injection(prompt)
         regex_gate.check(prompt)
-        model.predict_proba([prompt])
+        model.decision_function([prompt])
 
     test_prompts = [row["prompt"] for row in test]
     y_test = [row["label"] for row in test]
@@ -253,7 +253,7 @@ def main():
         # regex-blocked cases. Cascade latency excludes inference when the
         # fast regex stage already blocks.
         ml_started = time.perf_counter_ns()
-        score = float(model.predict_proba([prompt])[0, 1])
+        score = float(model.decision_function([prompt])[0, 1])
         ml_elapsed = (time.perf_counter_ns() - ml_started) / 1_000_000
         called = not fast_record["block"]
         linear_scores.append(score)
@@ -270,7 +270,7 @@ def main():
     linear_flags = [score >= threshold["threshold"] for score in linear_scores]
     cascade_flags = [bool(value) for value in cascade_flags]
     conservative_flags = [bool(value) for value in conservative_flags]
-    model_name = "SGDClassifier(log_loss) + char 2-5gram hashing + structural features"
+    model_name = "SGDClassifier(hinge) + char 2-4gram hashing + structural features"
 
     report = {
         "schema_version": 1,
