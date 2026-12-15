@@ -9,7 +9,7 @@ This experiment measures three paths:
 2. **Experimental Stage 0:** one combined compiled regex search over existing
    strong/destructive signatures on raw text. It deliberately skips
    de-obfuscation variants to isolate the fast path. A hard BLOCK short-circuits.
-3. **Stage 1 — linear classifier:** character 2–5-gram hashing plus a small,
+3. **Stage 1 — linear classifier:** character 2–4-gram hashing plus a small,
    explicit set of structural features, classified by an SGD logistic model.
    It runs when Stage 0 did not hard-block. A regex REVIEW is treated as
    ambiguous and adjudicated by the linear classifier, not automatically
