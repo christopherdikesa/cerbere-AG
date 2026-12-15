@@ -66,7 +66,13 @@ def main() -> int:
 
     for dashboard_path in ("/", "/legacy"):
         status, headers, _ = request(base, dashboard_path)
-        redirected_to_login = status in (301, 302, 303, 307, 308) and "/login" in headers.get("Location", "")
+        redirected_to_login = status in (
+            301,
+            302,
+            303,
+            307,
+            308,
+        ) and "/login" in headers.get("Location", "")
         check(
             f"Dashboard route {dashboard_path} requires authentication",
             status == 401 or redirected_to_login,
