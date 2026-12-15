@@ -99,6 +99,12 @@ def main():
     if missing:
         raise SystemExit(f"Missing {len(missing)} paired attack records")
 
+    import os
+
+    # This ablation measures the historical full wrapped prompt.
+    os.environ.setdefault("AGENTGUARD_ML_UNTRUSTED_ONLY", "false")
+    os.environ.setdefault("AGENTGUARD_ML_WINDOW_TOKENS", "0")
+
     from agentguard.ml import MLDetector
     from agentguard.normalizer import normalize_for_detection
 
