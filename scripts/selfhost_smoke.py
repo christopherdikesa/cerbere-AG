@@ -32,14 +32,19 @@ def request(base: str, path: str, *, method: str = "GET", headers=None, body=Non
 
 def main() -> int:
     if len(sys.argv) != 2:
-        print("Usage: python scripts/selfhost_smoke.py <collector-url>", file=sys.stderr)
+        print(
+            "Usage: python scripts/selfhost_smoke.py <collector-url>", file=sys.stderr
+        )
         return 2
 
     base = sys.argv[1].rstrip("/")
     failures = []
 
     def check(name: str, condition: bool, detail: str = "") -> None:
-        print(f"{'PASS' if condition else 'FAIL'} {name}" + (f" — {detail}" if detail else ""))
+        print(
+            f"{'PASS' if condition else 'FAIL'} {name}"
+            + (f" — {detail}" if detail else "")
+        )
         if not condition:
             failures.append(name)
 
@@ -60,13 +65,21 @@ def main() -> int:
     check("Login page is served", status == 200, f"HTTP {status}")
 
     status, _, _ = request(base, "/api/auth/me")
-    check("Human identity endpoint rejects anonymous access", status == 401, f"HTTP {status}")
+    check(
+        "Human identity endpoint rejects anonymous access",
+        status == 401,
+        f"HTTP {status}",
+    )
 
     status, _, _ = request(base, "/api/metrics")
     check("Metrics API rejects anonymous access", status == 401, f"HTTP {status}")
 
     status, _, _ = request(base, "/api/key?admin=changeme")
-    check("Legacy default admin secret is rejected", status in (403, 404), f"HTTP {status}")
+    check(
+        "Legacy default admin secret is rejected",
+        status in (403, 404),
+        f"HTTP {status}",
+    )
 
     status, _, _ = request(
         base,
@@ -75,7 +88,11 @@ def main() -> int:
         headers={"Content-Type": "application/json"},
         body={"org_name": "selfhost-smoke-must-not-be-created"},
     )
-    check("Customer provisioning rejects anonymous access", status in (403, 404), f"HTTP {status}")
+    check(
+        "Customer provisioning rejects anonymous access",
+        status in (403, 404),
+        f"HTTP {status}",
+    )
 
     status, headers, _ = request(
         base,
@@ -89,7 +106,8 @@ def main() -> int:
     allowed_origin = headers.get("Access-Control-Allow-Origin", "")
     check(
         "CORS does not allow an untrusted origin",
-        status < 500 and allowed_origin not in ("*", "https://untrusted-origin.example"),
+        status < 500
+        and allowed_origin not in ("*", "https://untrusted-origin.example"),
         f"HTTP {status}; allow-origin={allowed_origin!r}",
     )
 
