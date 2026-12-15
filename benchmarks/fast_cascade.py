@@ -141,7 +141,7 @@ class StructuralFeatures(BaseEstimator, TransformerMixin):
 
 
 def build_classifier(random_state: int = 42) -> Pipeline:
-    """Character n-gram hashing + structural signals + linear logistic SGD."""
+    """Character n-gram hashing + structural signals + linear margin SGD."""
     features = FeatureUnion(
         [
             (
@@ -171,7 +171,7 @@ def build_classifier(random_state: int = 42) -> Pipeline:
             (
                 "classifier",
                 SGDClassifier(
-                    loss="log_loss",
+                    loss="hinge",
                     alpha=1e-5,
                     class_weight="balanced",
                     max_iter=1000,
