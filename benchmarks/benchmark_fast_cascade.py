@@ -253,7 +253,7 @@ def main():
         # regex-blocked cases. Cascade latency excludes inference when the
         # fast regex stage already blocks.
         ml_started = time.perf_counter_ns()
-        score = float(model.decision_function([prompt])[0, 1])
+        score = float(model.decision_function([prompt])[0])
         ml_elapsed = (time.perf_counter_ns() - ml_started) / 1_000_000
         called = not fast_record["block"]
         linear_scores.append(score)
