@@ -113,12 +113,8 @@ def metrics_with_intervals(labels, predictions):
     result["precision_95ci"] = wilson_interval(
         result["tp"], result["tp"] + result["fp"]
     )
-    result["recall_95ci"] = wilson_interval(
-        result["tp"], result["tp"] + result["fn"]
-    )
-    result["fpr_95ci"] = wilson_interval(
-        result["fp"], result["fp"] + result["tn"]
-    )
+    result["recall_95ci"] = wilson_interval(result["tp"], result["tp"] + result["fn"])
+    result["fpr_95ci"] = wilson_interval(result["fp"], result["fp"] + result["tn"])
     result["precision_at_1pct_attack_prevalence"] = precision_at_prevalence(
         result["recall"], result["fpr"], 0.01
     )

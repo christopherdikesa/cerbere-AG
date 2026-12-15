@@ -37,9 +37,7 @@ def _write_external_corpus(root):
             "benign.json": hashlib.sha256(benign_text.encode()).hexdigest(),
         },
     }
-    (root / "MANIFEST.json").write_text(
-        json.dumps(manifest), encoding="utf-8"
-    )
+    (root / "MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
 def test_external_loader_verifies_hashes_and_labels(tmp_path):
