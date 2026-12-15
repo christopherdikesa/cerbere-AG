@@ -114,16 +114,13 @@ def live_checks(base: str) -> int:
             f"HTTP {response.status_code}",
         )
 
-        response = requests.post(
-            f"{base}/admin/customers",
-            json={"org_name": "security-check-must-not-be-created"},
-            timeout=10,
-            allow_redirects=False,
+        response = requests.get(
+            f"{base}/api/auth/me", timeout=10, allow_redirects=False
         )
         verify(
-            "Customer provisioning rejects anonymous access",
-            response.status_code in (401, 403, 404),
-            f"HTTP {response.status_code}",
+            "Human identity endpoint rejects anonymous access",
+            response.status_code == 401,
+            f"HTTP {response.status_code}; expected 401",
         )
 
         response = requests.options(
