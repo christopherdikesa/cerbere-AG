@@ -5,6 +5,8 @@ import json
 
 import pytest
 
+pytest.importorskip("sklearn")
+
 from benchmarks.evaluate_fast_cascade_external import (
     load_external_corpus,
 )
