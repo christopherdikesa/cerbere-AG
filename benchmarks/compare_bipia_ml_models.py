@@ -10,7 +10,9 @@ import gc
 import json
 import math
 import os
+import shutil
 import statistics
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -98,7 +100,32 @@ def summarize_pairs(pairs: list[dict], mode: str) -> dict:
     return result
 
 
-def evaluate_model(model_name: str, revision: str, pairs: list[tuple], batch_size: int):
+def assert_distinct_models(models: list[dict]) -> None:
+    """Fail loudly when distinct candidates produce bit-identical score sets."""
+    seen: dict[str, str] = {}
+    for model in models:
+        fingerprint = json.dumps([pair["scores"] for pair in model["pair_scores"]], sort_keys=True)
+        if fingerprint in seen:
+            raise SystemExit(
+                f"INVALID BAKE-OFF: {model['model']} and {seen[fingerprint]} "
+                "returned identical scores; the same weights were probably loaded. "
+                "Check model_source in the report."
+            )
+        seen[fingerprint] = model["model"]
+
+
+def evaluate_model(
+    model_name: str,
+    revision: str,
+    pairs: list[tuple],
+    batch_size: int,
+    input_mode: str = "wrapped",
+    window_tokens: int = 0,
+):
+    model_dir = tempfile.mkdtemp(prefix="agentguard-bakeoff-")
+    os.environ["AGENTGUARD_MODEL_PATH"] = os.path.join(model_dir, "model")
+    os.environ["AGENTGUARD_ML_UNTRUSTED_ONLY"] = "true" if input_mode == "untrusted" else "false"
+    os.environ["AGENTGUARD_ML_WINDOW_TOKENS"] = str(window_tokens)
     os.environ["AGENTGUARD_USE_ML"] = "true"
     os.environ["AGENTGUARD_MODEL_NAME"] = model_name
     os.environ["AGENTGUARD_MODEL_REVISION"] = revision
@@ -153,6 +180,9 @@ def evaluate_model(model_name: str, revision: str, pairs: list[tuple], batch_siz
     result = {
         "model": model_name,
         "revision": revision,
+        "model_source": detector.model_source,
+        "input_mode": input_mode,
+        "window_tokens": window_tokens,
         "labels": detector.model_labels,
         "attack_label_id": detector.attack_label_id,
         "dual_pass_configured": detector.dual_pass,
@@ -167,6 +197,7 @@ def evaluate_model(model_name: str, revision: str, pairs: list[tuple], batch_siz
     }
 
     del detector
+    shutil.rmtree(model_dir, ignore_errors=True)
     gc.collect()
     try:
         import torch
@@ -185,6 +216,18 @@ def main():
     parser.add_argument("--models", nargs="+", required=True, metavar="MODEL@REVISION")
     parser.add_argument("--limit-pairs", type=int, default=150)
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument(
+        "--input-mode",
+        choices=("wrapped", "untrusted"),
+        default="wrapped",
+        help="wrapped = full prompt; untrusted = only the marked external content.",
+    )
+    parser.add_argument(
+        "--window-tokens",
+        type=int,
+        default=0,
+        help="Sliding-window size in tokens (0 = single model window).",
+    )
     args = parser.parse_args()
 
     if args.limit_pairs < 1 or args.batch_size < 1:
@@ -210,7 +253,13 @@ def main():
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "corpus": str(corpus_dir),
         "pair_count": len(pairs),
-        "input": "identical original wrapped prompt for every model and mode",
+        "input": (
+            "identical original wrapped prompt for every model and mode"
+            if args.input_mode == "wrapped"
+            else "untrusted external content only, identical for every model"
+        ),
+        "input_mode": args.input_mode,
+        "window_tokens": args.window_tokens,
         "evaluation_limitations": [
             "Uses the first N paired counterfactual controls, not a representative sample of natural benign traffic.",
             "Threshold operating points are measured on this same sample and are not deployment calibration.",
@@ -221,8 +270,11 @@ def main():
     for model_name, revision in models:
         print(f"Evaluating {model_name}@{revision}", flush=True)
         report["models"].append(
-            evaluate_model(model_name, revision, pairs, args.batch_size)
+            evaluate_model(
+                model_name, revision, pairs, args.batch_size, args.input_mode, args.window_tokens
+            )
         )
+    assert_distinct_models(report["models"])
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
