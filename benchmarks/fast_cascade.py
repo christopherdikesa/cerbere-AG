@@ -148,10 +148,10 @@ def build_classifier(random_state: int = 42) -> Pipeline:
                 "char_ngrams",
                 HashingVectorizer(
                     analyzer="char",
-                    ngram_range=(2, 5),
-                    n_features=2**18,
+                    ngram_range=(2, 4),
+                    n_features=2**16,
                     alternate_sign=False,
-                    norm="l2",
+                    norm=None,
                     lowercase=True,
                     dtype=np.float32,
                 ),
