@@ -440,7 +440,6 @@ def _migrate_api_keys_table():
 # ═══════════════════════════════════════════════════════════════
 
 
-
 def _repair_legacy_approval_table(cur, conn, postgres):
     from collector.db_schema import _repair_legacy_approval_table as repair
 
