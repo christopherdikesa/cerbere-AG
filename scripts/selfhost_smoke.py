@@ -64,6 +64,15 @@ def main() -> int:
     status, _, _ = request(base, "/login")
     check("Login page is served", status == 200, f"HTTP {status}")
 
+    for dashboard_path in ("/", "/legacy"):
+        status, headers, _ = request(base, dashboard_path)
+        redirected_to_login = status in (301, 302, 303, 307, 308) and "/login" in headers.get("Location", "")
+        check(
+            f"Dashboard route {dashboard_path} requires authentication",
+            status == 401 or redirected_to_login,
+            f"HTTP {status}; location={headers.get('Location', '')!r}",
+        )
+
     status, _, _ = request(base, "/api/auth/me")
     check(
         "Human identity endpoint rejects anonymous access",
