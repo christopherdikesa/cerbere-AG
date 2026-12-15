@@ -1,0 +1,86 @@
+# Fast linear detection cascade (experimental)
+
+## Scope
+
+This experiment compares the current PolicyEngine regex path with a two-stage
+cascade:
+
+1. **Stage 0 — existing rules:** the current compiled strong/destructive rules
+   and their de-obfuscation path. A hard BLOCK short-circuits the cascade.
+2. **Stage 1 — linear classifier:** character 2–5-gram hashing plus a small,
+   explicit set of structural features, classified by an SGD logistic model.
+   It runs only when Stage 0 did not already block.
+
+The classifier is deliberately not wired into production PolicyEngine.
+Do not enable it in customer traffic based on this experiment alone. The
+transformer and LLM judge remain out of scope for this first latency/quality
+measurement.
+
+## Reproduce
+
+Install evaluation dependencies:
+
+```bash
+python -m pip install -e ".[dev,eval]"
+```
+
+Run the grouped train/dev/test experiment:
+
+```bash
+python benchmarks/benchmark_fast_cascade.py \
+  --corpus-dir benchmarks/corpus_2k \
+  --target-fpr 0.05 \
+  --seed 42 \
+  --output benchmarks/results/fast-cascade.json
+```
+
+Optionally persist the fitted pipeline:
+
+```bash
+python benchmarks/benchmark_fast_cascade.py \
+  --save-model benchmarks/results/fast-cascade.joblib
+```
+
+## Split and calibration rules
+
+- The frozen corpus_2k manifest and file SHA-256 values are checked first.
+- A deterministic StratifiedGroupKFold creates train, development and test
+  folds. Texts that are identical after Unicode NFKC, case-folding and
+  whitespace normalization are grouped and cannot cross splits.
+- The classifier is fit only on train.
+- The threshold is selected only on development, maximizing recall subject to
+  the combined regex + linear FPR target.
+- Test is evaluated once after fitting and threshold selection. Test metrics do
+  not feed back into model or threshold selection.
+- If the regex stage alone exceeds the development FPR budget, the report marks
+  the target infeasible instead of pretending the linear stage can repair it.
+
+## Metrics
+
+The JSON report includes confusion matrices, precision, recall, F1, FPR,
+Wilson 95% intervals, hard-negative and ordinary-benign FPR, precision
+projected at 1% attack prevalence, and warm single-request p50/p95/p99 latency
+for regex, linear inference and the combined cascade. It also records the
+linear-stage invocation rate and environment metadata.
+
+precision_at_1pct_attack_prevalence is a Bayes-rule scenario calculation,
+not observed production precision. The reported empirical precision is valid
+only for the test set's class mix.
+
+## Important limitations
+
+corpus_2k is internally authored and has previously been used to tune
+patterns. A grouped test fold prevents exact normalized-text leakage, but it
+does not prevent semantic or template leakage. These results are a development
+baseline, not an independent external holdout and not a basis for a public
+90% precision / 5% FPR claim.
+
+Before production integration, repeat the same protocol on a separately
+collected, deployment-representative benign set and an independently sourced
+attack holdout. Include normal developer work, code review, emails, tables,
+customer support and multilingual requests. Report the assumed attack
+prevalence whenever quoting precision.
+
+The <1 ms target applies to warm p50 fast-path latency only. p95 and p99
+must be reported separately; any transformer or LLM escalation is expected to
+increase tail latency.
