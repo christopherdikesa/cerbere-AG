@@ -124,6 +124,7 @@ def _get_role_permissions():
             Action.TRACES_WRITE,
             Action.TRACES_VIEW_ALL,
             Action.METRICS_READ,
+            Action.DASHBOARD_READ,
             Action.AUDIT_READ,
             Action.AUDIT_VIEW,
             Action.AUDIT_VERIFY,
