@@ -12,9 +12,9 @@ from typing import Any
 
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
-from sklearn.feature_extraction import DictVectorizer, FeatureUnion, HashingVectorizer
+from sklearn.feature_extraction import DictVectorizer, HashingVectorizer
 from sklearn.linear_model import SGDClassifier
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 
 _STRUCTURAL_PATTERNS = {
     "imperative_ai": re.compile(
