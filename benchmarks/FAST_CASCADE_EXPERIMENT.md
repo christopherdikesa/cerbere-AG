@@ -95,3 +95,30 @@ prevalence whenever quoting precision.
 The <1 ms target applies to warm p50 fast-path latency only. p95 and p99
 must be reported separately; any transformer or LLM escalation is expected to
 increase tail latency.
+
+## Independent external holdout
+
+The internal grouped train/dev/test experiment is not an independent evaluation.
+Use the frozen `benchmarks/external/deepset_test` split to measure transfer to a
+separate dataset source:
+
+```bash
+python benchmarks/evaluate_fast_cascade_external.py \
+  --internal-corpus-dir benchmarks/corpus_2k \
+  --external-corpus-dir benchmarks/external/deepset_test \
+  --target-fpr 0.05 \
+  --seed 42 \
+  --output benchmarks/results/fast-cascade-deepset-external.json
+```
+
+The model is trained on the internal training split and its threshold is selected
+on the internal development split. The external set is loaded only after those
+steps. The runner verifies the frozen external file hashes and rejects exact
+normalized text overlap with the internal corpus. It reports the external
+dataset's own labels, confidence intervals, language breakdown and latency.
+
+The current Deepset test set contains 60 attack and 56 benign records. It has no
+hard-negative subset, and its labels may be noisy. Treat the result as a small
+independent transfer check, not as a representative production benchmark or a
+security guarantee. Report the full confidence intervals and do not claim
+universal precision or sub-millisecond performance from this dataset alone.
