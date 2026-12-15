@@ -50,6 +50,7 @@ def init_db():
         get_pg_conn,
         is_postgres,
     )
+
     if is_postgres():
         conn = get_pg_conn()
         cur = conn.cursor()
@@ -406,6 +407,7 @@ def init_db():
 
 def init_identity_tables():
     from collector.db import _get_db_path, get_pg_conn, is_postgres
+
     if is_postgres():
         conn = get_pg_conn()
         cur = conn.cursor()
