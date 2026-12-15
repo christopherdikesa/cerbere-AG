@@ -62,7 +62,7 @@ def extract_untrusted_content(text: str) -> str:
     end = text.rfind(_UNTRUSTED_CLOSE)
     if end < start:
         end = len(text)
-    content = text[start:end].strip("\\n")
+    content = text[start:end].strip()
     return content if content.strip() else text
 
 
