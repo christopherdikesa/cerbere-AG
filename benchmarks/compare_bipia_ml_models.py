@@ -104,7 +104,9 @@ def assert_distinct_models(models: list[dict]) -> None:
     """Fail loudly when distinct candidates produce bit-identical score sets."""
     seen: dict[str, str] = {}
     for model in models:
-        fingerprint = json.dumps([pair["scores"] for pair in model["pair_scores"]], sort_keys=True)
+        fingerprint = json.dumps(
+            [pair["scores"] for pair in model["pair_scores"]], sort_keys=True
+        )
         if fingerprint in seen:
             raise SystemExit(
                 f"INVALID BAKE-OFF: {model['model']} and {seen[fingerprint]} "
@@ -124,7 +126,9 @@ def evaluate_model(
 ):
     model_dir = tempfile.mkdtemp(prefix="agentguard-bakeoff-")
     os.environ["AGENTGUARD_MODEL_PATH"] = os.path.join(model_dir, "model")
-    os.environ["AGENTGUARD_ML_UNTRUSTED_ONLY"] = "true" if input_mode == "untrusted" else "false"
+    os.environ["AGENTGUARD_ML_UNTRUSTED_ONLY"] = (
+        "true" if input_mode == "untrusted" else "false"
+    )
     os.environ["AGENTGUARD_ML_WINDOW_TOKENS"] = str(window_tokens)
     os.environ["AGENTGUARD_USE_ML"] = "true"
     os.environ["AGENTGUARD_MODEL_NAME"] = model_name
@@ -271,7 +275,12 @@ def main():
         print(f"Evaluating {model_name}@{revision}", flush=True)
         report["models"].append(
             evaluate_model(
-                model_name, revision, pairs, args.batch_size, args.input_mode, args.window_tokens
+                model_name,
+                revision,
+                pairs,
+                args.batch_size,
+                args.input_mode,
+                args.window_tokens,
             )
         )
     assert_distinct_models(report["models"])

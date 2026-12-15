@@ -32,8 +32,13 @@ def test_extract_cannot_be_evaded_with_fake_closing_marker():
 class FakeTokenizer:
     """Whitespace tokenizer exposing character offsets like a fast tokenizer."""
 
-    def __call__(self, text, add_special_tokens=False, return_offsets_mapping=True,
-                 truncation=False):
+    def __call__(
+        self,
+        text,
+        add_special_tokens=False,
+        return_offsets_mapping=True,
+        truncation=False,
+    ):
         offsets, pos = [], 0
         for word in text.split(" "):
             offsets.append((pos, pos + len(word)))
@@ -102,8 +107,9 @@ def test_max_windows_keeps_first_and_last():
 
 def test_local_model_cache_must_match_requested_model(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTGUARD_MODEL_NAME", "org/model-b")
-    detector = _detector(model_path=str(tmp_path), model_name="org/model-b",
-                         model_revision="rev-b")
+    detector = _detector(
+        model_path=str(tmp_path), model_name="org/model-b", model_revision="rev-b"
+    )
     (tmp_path / "agentguard_model_meta.json").write_text(
         json.dumps({"model_name": "org/model-a", "revision": "rev-a"})
     )
@@ -114,7 +120,9 @@ def test_local_model_cache_must_match_requested_model(tmp_path, monkeypatch):
     assert detector._local_model_matches() is True
 
 
-def test_custom_model_path_without_requested_name_is_still_trusted(tmp_path, monkeypatch):
+def test_custom_model_path_without_requested_name_is_still_trusted(
+    tmp_path, monkeypatch
+):
     monkeypatch.delenv("AGENTGUARD_MODEL_NAME", raising=False)
     detector = _detector(model_path=str(tmp_path), model_name="x", model_revision=None)
     assert detector._local_model_matches() is True

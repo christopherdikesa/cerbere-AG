@@ -130,7 +130,9 @@ class MLDetector:
         self._cache: OrderedDict[str, float] = OrderedDict()
         self._cache_lock = threading.Lock()
         self._normalizer = None
-        self.untrusted_only = os.getenv("AGENTGUARD_ML_UNTRUSTED_ONLY", "true").lower() in ("true", "1", "yes")
+        self.untrusted_only = os.getenv(
+            "AGENTGUARD_ML_UNTRUSTED_ONLY", "true"
+        ).lower() in ("true", "1", "yes")
         self.window_tokens = self._int_env("AGENTGUARD_ML_WINDOW_TOKENS", 400, 0, 500)
         self.window_overlap = self._int_env("AGENTGUARD_ML_WINDOW_OVERLAP", 64, 0, 256)
         self.max_windows = self._int_env("AGENTGUARD_ML_MAX_WINDOWS", 32, 1, 256)
@@ -304,8 +306,16 @@ class MLDetector:
                 os.makedirs(self.model_path, exist_ok=True)
                 self.model.save_pretrained(self.model_path)
                 self.tokenizer.save_pretrained(self.model_path)
-                with open(os.path.join(self.model_path, _META_FILE), "w", encoding="utf-8") as meta_file:
-                    json.dump({"model_name": self.model_name, "revision": self.model_revision}, meta_file)
+                with open(
+                    os.path.join(self.model_path, _META_FILE), "w", encoding="utf-8"
+                ) as meta_file:
+                    json.dump(
+                        {
+                            "model_name": self.model_name,
+                            "revision": self.model_revision,
+                        },
+                        meta_file,
+                    )
                 logger.info("ml_model_cached: %s", self.model_path)
             except Exception as save_err:
                 logger.warning("ml_model_cache_failed: %s", save_err)
@@ -331,13 +341,17 @@ class MLDetector:
         if not os.getenv("AGENTGUARD_MODEL_NAME"):
             return True
         try:
-            with open(os.path.join(self.model_path, _META_FILE), encoding="utf-8") as handle:
+            with open(
+                os.path.join(self.model_path, _META_FILE), encoding="utf-8"
+            ) as handle:
                 meta = json.load(handle)
         except (OSError, ValueError):
             logger.warning("ml_local_model_unverified_skipped: %s", self.model_path)
             return False
         same_name = meta.get("model_name") == self.model_name
-        same_rev = not self.model_revision or meta.get("revision") == self.model_revision
+        same_rev = (
+            not self.model_revision or meta.get("revision") == self.model_revision
+        )
         if not (same_name and same_rev):
             logger.warning("ml_local_model_mismatch_skipped: %s", self.model_path)
         return same_name and same_rev
@@ -484,7 +498,11 @@ class MLDetector:
     # ─────────────────────────────────────────────────────────────
 
     def _content(self, text: str) -> str:
-        return extract_untrusted_content(text) if getattr(self, "untrusted_only", False) else text
+        return (
+            extract_untrusted_content(text)
+            if getattr(self, "untrusted_only", False)
+            else text
+        )
 
     def _split_windows(self, text: str) -> list[str]:
         """Split long text into overlapping token windows."""
@@ -495,30 +513,43 @@ class MLDetector:
         step = max(1, size - overlap)
         windows = []
         try:
-            encoded = self.tokenizer(text, add_special_tokens=False, return_offsets_mapping=True, truncation=False)
+            encoded = self.tokenizer(
+                text,
+                add_special_tokens=False,
+                return_offsets_mapping=True,
+                truncation=False,
+            )
             offsets = encoded["offset_mapping"]
             total = len(offsets)
             if total <= size:
                 return [text]
             for start in range(0, total, step):
                 end = min(total, start + size)
-                windows.append(text[offsets[start][0]:offsets[end - 1][1]])
+                windows.append(text[offsets[start][0] : offsets[end - 1][1]])
                 if end == total:
                     break
         except Exception:
             chars, char_step = size * 3, step * 3
-            windows = [text[i:i + chars] for i in range(0, len(text), char_step) if text[i:i + chars].strip()] or [text]
+            windows = [
+                text[i : i + chars]
+                for i in range(0, len(text), char_step)
+                if text[i : i + chars].strip()
+            ] or [text]
         cap = int(getattr(self, "max_windows", 32) or 32)
         if len(windows) > cap:
             if cap == 1:
                 windows = [windows[-1]]
             else:
-                keep = sorted({round(i * (len(windows) - 1) / (cap - 1)) for i in range(cap)})
+                keep = sorted(
+                    {round(i * (len(windows) - 1) / (cap - 1)) for i in range(cap)}
+                )
                 windows = [windows[i] for i in keep]
         return windows
 
     def _score_segments(self, text: str) -> float:
-        return max(self._score_with_cache(segment) for segment in self._split_windows(text))
+        return max(
+            self._score_with_cache(segment) for segment in self._split_windows(text)
+        )
 
     def _score_windowed(self, texts: list[str], batch_size: int) -> list[float]:
         groups = [self._split_windows(text) for text in texts]
@@ -526,7 +557,7 @@ class MLDetector:
         flat_scores = self._score_batch_with_cache(flat, batch_size)
         scores, cursor = [], 0
         for group in groups:
-            scores.append(max(flat_scores[cursor:cursor + len(group)]))
+            scores.append(max(flat_scores[cursor : cursor + len(group)]))
             cursor += len(group)
         return scores
 
@@ -717,7 +748,9 @@ class MLDetector:
                 normalized = [self._normalizer(value) for value in contents]
                 changed_indices = [
                     index
-                    for index, (original, variant) in enumerate(zip(contents, normalized))
+                    for index, (original, variant) in enumerate(
+                        zip(contents, normalized)
+                    )
                     if variant != original
                 ]
                 if changed_indices:
