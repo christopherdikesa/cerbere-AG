@@ -1,0 +1,96 @@
+name: Community self-hosted acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "collector/**"
+      - "agentguard/**"
+      - "policy/**"
+      - "policies/**"
+      - "ee/**"
+      - "dashboard/**"
+      - "requirements*.txt"
+      - "scripts/selfhost_smoke.py"
+      - ".github/workflows/selfhost-acceptance.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "collector/**"
+      - "agentguard/**"
+      - "policy/**"
+      - "policies/**"
+      - "ee/**"
+      - "dashboard/**"
+      - "requirements*.txt"
+      - "scripts/selfhost_smoke.py"
+      - ".github/workflows/selfhost-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfhost-acceptance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose-smoke:
+    name: Build and exercise the Community Compose stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CERBERE_IMAGE: cerbere-ag:acceptance
+      POSTGRES_PASSWORD: ci-postgres-password-only
+      AGENTGUARD_API_KEY: ag-ci-acceptance-key
+      AGENTGUARD_ADMIN_SECRET: ci-admin-secret-not-for-production
+      AGENTGUARD_FLASK_SECRET: ci-flask-secret-not-for-production
+      AGENTGUARD_ENVIRONMENT: production
+      AGENTGUARD_DB_TYPE: postgres
+      AGENTGUARD_CORS_ORIGINS: http://localhost:8080
+      AGENTGUARD_PUBLIC_URL: http://localhost:8080
+      AGENTGUARD_COOKIE_SECURE: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the exact self-hosted Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          tags: cerbere-ag:acceptance
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start PostgreSQL, Redis and Collector
+        run: docker compose up -d --wait --wait-timeout 300
+
+      - name: Verify dependency health
+        run: |
+          docker compose exec -T postgres pg_isready -U agentguard -d agentguard
+          test "$(docker compose exec -T redis redis-cli ping | tr -d '\r')" = "PONG"
+          test "$(docker compose exec -T redis-limiter redis-cli ping | tr -d '\r')" = "PONG"
+
+      - name: Exercise the public self-hosted surface
+        run: python scripts/selfhost_smoke.py http://127.0.0.1:8080
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans
