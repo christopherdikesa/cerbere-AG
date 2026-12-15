@@ -301,7 +301,7 @@ def main():
         "model": {
             "name": model_name,
             "features": [
-                "character n-grams 2-5 via HashingVectorizer (2^18)",
+                "character n-grams 2-4 via HashingVectorizer (2^16), no vector normalization",
                 "structural cues: imperative-to-agent, role/tool language, URL/email, base64-like, zero-width, role markers, code/HTML, boundary markers, length and punctuation",
             ],
             "training_ms": train_ms,
