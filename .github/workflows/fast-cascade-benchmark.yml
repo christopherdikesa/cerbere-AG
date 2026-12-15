@@ -11,6 +11,9 @@ on:
       - "benchmarks/benchmark_fast_cascade.py"
       - "benchmarks/corpus_2k/**"
       - "tests/test_fast_cascade.py"
+      - "tests/test_fast_cascade_external.py"
+      - "benchmarks/evaluate_fast_cascade_external.py"
+      - "benchmarks/external/deepset_test/**"
   workflow_dispatch:
 
 permissions:
@@ -59,5 +62,14 @@ jobs:
         with:
           name: fast-linear-cascade-report
           path: benchmarks/results/fast-cascade.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload independent external holdout report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-linear-cascade-external-report
+          path: benchmarks/results/fast-cascade-deepset-external.json
           if-no-files-found: error
           retention-days: 90
