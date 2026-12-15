@@ -6,6 +6,7 @@ import structlog
 
 logger = structlog.get_logger("agentguard.db.schema")
 
+
 def _repair_legacy_approval_table(cur, conn, postgres):
     """`approval_requests` doit avoir la colonne `id` (schéma des routes /api/approvals).
 
@@ -40,6 +41,7 @@ def _repair_legacy_approval_table(cur, conn, postgres):
         legacy_table=legacy,
         columns=sorted(cols),
     )
+
 
 def init_db():
     from collector.db import (
@@ -397,9 +399,11 @@ def init_db():
 
     logger.info("database_initialization_completed")
 
+
 # ═══════════════════════════════════════════════════════════════
 # IDENTITY TABLES
 # ═══════════════════════════════════════════════════════════════
+
 
 def init_identity_tables():
     from collector.db import _get_db_path, get_pg_conn, is_postgres
@@ -670,6 +674,7 @@ def init_identity_tables():
             conn.commit()
         finally:
             conn.close()
+
 
 # ═══════════════════════════════════════════════════════════════
 # AGENT KEY RESOLUTION
