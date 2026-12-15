@@ -162,8 +162,18 @@ def main():
     regex_gate = CompiledRegexGate(engine)
     dev_fast_regex = [regex_gate.check(row["prompt"]) for row in dev]
     dev_scores = model.predict_proba([row["prompt"] for row in dev])[:, 1]
+    dev_labels = [row["label"] for row in dev]
+    # Primary policy: only a high-confidence regex BLOCK is terminal.
+    # REVIEW is ambiguous and is adjudicated by the linear classifier.
     threshold = select_threshold(
-        [row["label"] for row in dev],
+        dev_labels,
+        dev_scores,
+        [row["block"] for row in dev_fast_regex],
+        max_fpr=args.target_fpr,
+    )
+    # Retain the conservative OR policy as a comparison baseline.
+    conservative_threshold = select_threshold(
+        dev_labels,
         dev_scores,
         [row["flag"] for row in dev_fast_regex],
         max_fpr=args.target_fpr,
@@ -186,6 +196,7 @@ def main():
     cascade_latency = []
     cascade_called = []
     cascade_flags = []
+    conservative_flags = []
     for prompt in test_prompts:
         # Existing production path: strong/destructive patterns plus
         # de-obfuscation variants and the normal policy decision flow.
@@ -223,12 +234,16 @@ def main():
         linear_latency.append(ml_elapsed)
         cascade_called.append(called)
         cascade_latency.append(fast_elapsed + (ml_elapsed if called else 0.0))
-        cascade_flags.append(fast_record["flag"] or score >= threshold["threshold"])
+        cascade_flags.append(fast_record["block"] or score >= threshold["threshold"])
+        conservative_flags.append(
+            fast_record["flag"] or score >= conservative_threshold["threshold"]
+        )
 
     regex_flags = [row["flag"] for row in regex_test]
     fast_regex_flags = [row["flag"] for row in fast_regex_test]
     linear_flags = [score >= threshold["threshold"] for score in linear_scores]
     cascade_flags = [bool(value) for value in cascade_flags]
+    conservative_flags = [bool(value) for value in conservative_flags]
     model_name = "SGDClassifier(log_loss) + char 2-5gram hashing + structural features"
 
     report = {
@@ -267,11 +282,18 @@ def main():
         },
         "calibration": {
             "target_fpr": args.target_fpr,
+            "policy": "regex BLOCK is terminal; regex REVIEW is adjudicated by linear classifier",
             "threshold": threshold["threshold"],
             "dev_fpr": threshold["dev_fpr"],
             "dev_recall": threshold["dev_recall"],
             "feasible_on_dev": threshold["feasible"],
-            "selection": "maximum recall subject to combined regex+linear FPR target",
+            "selection": "maximum recall subject to regex-BLOCK + linear FPR target",
+            "conservative_or_policy": {
+                "threshold": conservative_threshold["threshold"],
+                "dev_fpr": conservative_threshold["dev_fpr"],
+                "dev_recall": conservative_threshold["dev_recall"],
+                "feasible_on_dev": conservative_threshold["feasible"],
+            },
         },
         "environment": {
             "python": sys.version,
