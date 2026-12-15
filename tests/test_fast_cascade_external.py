@@ -7,7 +7,6 @@ import pytest
 
 from benchmarks.evaluate_fast_cascade_external import (
     load_external_corpus,
-    verify_internal_manifest,
 )
 
 
