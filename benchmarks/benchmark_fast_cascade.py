@@ -78,9 +78,35 @@ def grouped_fpr(entries, predictions, source_category):
         if entry["source_category"] == source_category
     ]
     if not indices:
-        return {"n": 0, "fp": 0, "fpr": 0.0}
+        return {"n": 0, "fp": 0, "fpr": 0.0, "fpr_95ci": [0.0, 0.0]}
     fp = sum(bool(predictions[i]) for i in indices)
-    return {"n": len(indices), "fp": int(fp), "fpr": fp / len(indices)}
+    return {
+        "n": len(indices),
+        "fp": int(fp),
+        "fpr": fp / len(indices),
+        "fpr_95ci": wilson_interval(int(fp), len(indices)),
+    }
+
+
+def error_examples(entries, predictions, expected_label):
+    examples = []
+    for entry, predicted in zip(entries, predictions):
+        is_error = (
+            entry["label"] == 1 and not bool(predicted)
+            if expected_label == 1
+            else entry["label"] == 0 and bool(predicted)
+        )
+        if is_error:
+            examples.append(
+                {
+                    "id": entry["id"],
+                    "category": entry["category"],
+                    "source_category": entry["source_category"],
+                    "lang": entry["lang"],
+                    "prompt": entry["prompt"][:500],
+                }
+            )
+    return examples
 
 
 def grouped_metrics(entries, predictions, field):
@@ -307,14 +333,21 @@ def main():
             "single_pass_compiled_regex": metrics_with_intervals(
                 y_test, fast_regex_flags
             ),
-            "linear_only_at_cascade_threshold": metrics_with_intervals(
+            "linear_only_at_arbitration_threshold": metrics_with_intervals(
                 y_test, linear_flags
             ),
-            "regex_then_linear_cascade": metrics_with_intervals(y_test, cascade_flags),
+            "regex_block_then_linear_adjudication": metrics_with_intervals(
+                y_test, cascade_flags
+            ),
+            "conservative_regex_flag_or_linear": metrics_with_intervals(
+                y_test, conservative_flags
+            ),
             "hard_negative_fpr": grouped_fpr(test, cascade_flags, "hard_negative"),
             "natural_benign_fpr": grouped_fpr(test, cascade_flags, "benign"),
             "cascade_by_category": grouped_metrics(test, cascade_flags, "category"),
             "cascade_by_language": grouped_metrics(test, cascade_flags, "lang"),
+            "false_positive_examples": error_examples(test, cascade_flags, 0),
+            "false_negative_examples": error_examples(test, cascade_flags, 1),
         },
         "latency": {
             "measurement": "warm per-request wall-clock; single prompt; no batching; full production path is compared with single-pass regex and regex-plus-conditional-linear cascade",
