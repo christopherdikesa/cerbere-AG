@@ -28,7 +28,7 @@ os.environ["AGENTGUARD_USE_LLM_JUDGE"] = "false"
 os.environ["AGENTGUARD_USE_TRIPLE_JUDGE"] = "false"
 os.environ["AGENTGUARD_DB_TYPE"] = "sqlite"
 
-from benchmarks.fast_cascade import (  # noqa: E402
+from benchmarks.fast_cascade import (
     CompiledRegexGate,
     build_classifier,
     confusion_metrics,
@@ -45,7 +45,7 @@ def percentile(values, p):
     ordered = sorted(values)
     if not ordered:
         return 0.0
-    index = min(len(ordered) - 1, max(0, int(math.ceil(p / 100 * len(ordered))) - 1))
+    index = min(len(ordered) - 1, max(0, math.ceil(p / 100 * len(ordered)) - 1))
     return float(ordered[index])
 
 
