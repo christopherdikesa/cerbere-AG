@@ -1,0 +1,63 @@
+name: Fast linear cascade experiment
+
+on:
+  pull_request:
+    branches: ["main", "master"]
+    paths:
+      - ".github/workflows/fast-cascade-benchmark.yml"
+      - "agentguard/policy.py"
+      - "agentguard/patterns.py"
+      - "benchmarks/fast_cascade.py"
+      - "benchmarks/benchmark_fast_cascade.py"
+      - "benchmarks/corpus_2k/**"
+      - "tests/test_fast_cascade.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fast-cascade-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    name: Train, calibrate and evaluate fast cascade
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install evaluation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,eval]"
+
+      - name: Test fast cascade components
+        run: python -m pytest tests/test_fast_cascade.py -v
+
+      - name: Run grouped train/dev/test experiment
+        run: |
+          python benchmarks/benchmark_fast_cascade.py \
+            --corpus-dir benchmarks/corpus_2k \
+            --target-fpr 0.05 \
+            --seed 42 \
+            --output benchmarks/results/fast-cascade.json
+
+      - name: Upload experiment report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-linear-cascade-report
+          path: benchmarks/results/fast-cascade.json
+          if-no-files-found: error
+          retention-days: 90
